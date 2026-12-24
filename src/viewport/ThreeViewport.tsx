@@ -2,25 +2,33 @@ import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Camera,
-  Eye,
+  Crosshair,
+  Flame,
   Grid3X3,
   Layers,
   Maximize2,
   Orbit,
   Pentagon,
+  Printer,
   Ruler,
   Scissors,
+  SunMedium,
   Upload,
   Video,
+  X,
 } from "lucide-react";
 import {
   SceneController,
   type CameraPreset,
   type ClipAxis,
   type DimensionLabel2D,
+  type LightingPreset,
+  type MeasureOverlay2D,
+  type RenderTelemetry,
   type ScenePartState,
   type ShadingMode,
 } from "./sceneController";
+import { ViewCube } from "./ViewCube";
 
 interface ThreeViewportProps {
   glbBuffer: ArrayBuffer | null;
@@ -35,13 +43,22 @@ interface ThreeViewportProps {
   onSelectPart: (name: string | null) => void;
   onPartsDiscovered: (names: string[]) => void;
   onUploadAsset: (file: File) => void;
+  onTelemetry?: (stats: RenderTelemetry) => void;
 }
 
-const SHADING_OPTIONS: { id: ShadingMode; label: string }[] = [
-  { id: "studio", label: "PBR" },
-  { id: "clay", label: "Clay" },
-  { id: "wireframe", label: "Wire" },
-  { id: "xray", label: "X-Ray" },
+const SHADING_OPTIONS: { id: ShadingMode; label: string; title: string }[] = [
+  { id: "studio", label: "PBR", title: "ACES Filmic PBR Studio Shading" },
+  { id: "clay", label: "Clay", title: "Matte Sculpting Clay" },
+  { id: "wireframe", label: "Wire", title: "Triangle Mesh Wireframe" },
+  { id: "xray", label: "X-Ray", title: "Translucent X-Ray Inspection" },
+  { id: "overhang", label: "45°", title: "FDM 3D Print Overhang Heatmap (>45° Red, 30-45° Amber)" },
+];
+
+const LIGHTING_PRESETS: { id: LightingPreset; label: string }[] = [
+  { id: "studio", label: "Neutral" },
+  { id: "warm", label: "Warm" },
+  { id: "cool", label: "Cool" },
+  { id: "dramatic", label: "Rim" },
 ];
 
 const CAMERA_PRESETS: { id: CameraPreset; label: string; key: string }[] = [
@@ -64,27 +81,38 @@ export function ThreeViewport({
   onSelectPart,
   onPartsDiscovered,
   onUploadAsset,
+  onTelemetry,
 }: ThreeViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<SceneController | null>(null);
+  const viewCubeRef = useRef<HTMLDivElement | null>(null);
   const lastResetNonceRef = useRef<number>(resetCameraNonce);
 
   const [shading, setShading] = useState<ShadingMode>("studio");
+  const [lighting, setLighting] = useState<LightingPreset>("studio");
   const [showGrid, setShowGrid] = useState(true);
+  const [showBuildPlate, setShowBuildPlate] = useState(false);
   const [showEdges, setShowEdges] = useState(true);
   const [showDimensions, setShowDimensions] = useState(false);
+  const [measureMode, setMeasureMode] = useState(false);
   const [turntable, setTurntable] = useState(false);
   const [ortho, setOrtho] = useState(false);
   const [explode, setExplode] = useState(0);
   const [clipAxis, setClipAxis] = useState<ClipAxis>("none");
   const [clipPosition, setClipPosition] = useState(0.5);
-  const [showControlsPopover, setShowControlsPopover] = useState<"explode" | "clip" | null>(null);
+  const [showControlsPopover, setShowControlsPopover] = useState<
+    "explode" | "clip" | "lighting" | null
+  >(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [dimLabels, setDimLabels] = useState<DimensionLabel2D[]>([]);
+  const [measureOverlay, setMeasureOverlay] = useState<MeasureOverlay2D | null>(null);
+  const [measurePointCount, setMeasurePointCount] = useState(0);
   const [recordingSec, setRecordingSec] = useState<number | null>(null);
 
   const onSelectPartRef = useRef(onSelectPart);
   onSelectPartRef.current = onSelectPart;
+  const onTelemetryRef = useRef(onTelemetry);
+  onTelemetryRef.current = onTelemetry;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -94,9 +122,12 @@ export function ThreeViewport({
       {
         theme,
         shading,
+        lighting,
         showGrid,
+        showBuildPlate,
         showEdges,
         showDimensions,
+        measureMode,
         turntable,
         unit,
         explode,
@@ -104,8 +135,20 @@ export function ThreeViewport({
         clipPosition,
         ortho,
       },
-      (name) => onSelectPartRef.current(name),
-      (labels) => setDimLabels(labels)
+      {
+        onSelectPart: (name) => onSelectPartRef.current(name),
+        onUpdateDimensions: (labels) => setDimLabels(labels),
+        onUpdateMeasure: (ov, count) => {
+          setMeasureOverlay(ov);
+          setMeasurePointCount(count);
+        },
+        onCameraCssMatrix: (css) => {
+          if (viewCubeRef.current) {
+            viewCubeRef.current.style.transform = css;
+          }
+        },
+        onTelemetry: (stats) => onTelemetryRef.current?.(stats),
+      }
     );
     controllerRef.current = ctrl;
     return () => {
@@ -119,9 +162,12 @@ export function ThreeViewport({
     controllerRef.current?.updateOptions({
       theme,
       shading,
+      lighting,
       showGrid,
+      showBuildPlate,
       showEdges,
       showDimensions,
+      measureMode,
       turntable,
       unit,
       explode,
@@ -135,9 +181,12 @@ export function ThreeViewport({
   }, [
     theme,
     shading,
+    lighting,
     showGrid,
+    showBuildPlate,
     showEdges,
     showDimensions,
+    measureMode,
     turntable,
     unit,
     explode,
@@ -212,7 +261,10 @@ export function ThreeViewport({
   return (
     <div
       className="relative w-full h-full overflow-hidden select-none"
-      style={{ background: "var(--bg-viewport)" }}
+      style={{
+        background: "var(--bg-viewport)",
+        cursor: measureMode ? "crosshair" : "default",
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragOver(true);
@@ -234,7 +286,7 @@ export function ThreeViewport({
         style={{ opacity: isStale ? 0.55 : 1 }}
       />
 
-      {/* Live 3D Dimension Callout Labels */}
+      {/* Live 3D Bounding-Box Dimension Labels */}
       {showDimensions &&
         dimLabels.map((lbl) =>
           lbl.visible ? (
@@ -257,7 +309,31 @@ export function ThreeViewport({
           ) : null
         )}
 
-      {/* Drag & drop overlay for .stl/.glb/.obj assets */}
+      {/* 3D Point-to-Point Caliper Readout */}
+      {measureOverlay && measureOverlay.visible && (
+        <div
+          className="absolute z-20 px-2 py-1 rounded border text-[10px] tabular-nums pointer-events-none whitespace-nowrap flex flex-col"
+          style={{
+            left: 0,
+            top: 0,
+            transform: `translate3d(${measureOverlay.x}px, ${measureOverlay.y}px, 0) translate(-50%, -120%)`,
+            background: "var(--bg-surface)",
+            borderColor: "var(--status-ok)",
+            color: "var(--text-primary)",
+            boxShadow: "var(--shadow-float)",
+          }}
+        >
+          <span className="font-semibold" style={{ color: "var(--status-ok)" }}>
+            Δd {measureOverlay.measurement.distance.toFixed(2)} {measureOverlay.measurement.unit}
+          </span>
+          <span className="text-[9px]" style={{ color: "var(--text-secondary)" }}>
+            X {measureOverlay.measurement.dx.toFixed(1)} · Y {measureOverlay.measurement.dy.toFixed(1)} · Z{" "}
+            {measureOverlay.measurement.dz.toFixed(1)}
+          </span>
+        </div>
+      )}
+
+      {/* Drag & drop overlay */}
       {isDragOver && (
         <div
           className="absolute inset-3 z-30 flex flex-col items-center justify-center gap-2 rounded border border-dashed pointer-events-none"
@@ -277,113 +353,190 @@ export function ThreeViewport({
         </div>
       )}
 
-      {/* Top-left subtle telemetry overlay */}
-      <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 pointer-events-none">
-        {recordingSec !== null && (
-          <span
-            className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border flex items-center gap-1.5 tabular-nums"
-            style={{
-              background: "var(--status-err-soft)",
-              borderColor: "var(--status-err)",
-              color: "var(--status-err)",
-            }}
-          >
+      {/* Top-left status & mode legend pills */}
+      <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5 pointer-events-none">
+        <div className="flex items-center gap-1.5">
+          {recordingSec !== null && (
             <span
-              className="w-1.5 h-1.5 rounded-full animate-ping"
-              style={{ background: "var(--status-err)" }}
-            />
-            REC 360° · {recordingSec.toFixed(1)}s
-          </span>
-        )}
-        {isEvaluating && (
-          <span
-            className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border flex items-center gap-1.5"
+              className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border flex items-center gap-1.5 tabular-nums"
+              style={{
+                background: "var(--status-err-soft)",
+                borderColor: "var(--status-err)",
+                color: "var(--status-err)",
+              }}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full animate-ping"
+                style={{ background: "var(--status-err)" }}
+              />
+              REC 360° · {recordingSec.toFixed(1)}s
+            </span>
+          )}
+          {isEvaluating && (
+            <span
+              className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border flex items-center gap-1.5"
+              style={{
+                background: "var(--bg-surface)",
+                borderColor: "var(--border-strong)",
+                color: "var(--accent-amber)",
+              }}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full animate-pulse"
+                style={{ background: "var(--accent-amber)" }}
+              />
+              evaluating
+            </span>
+          )}
+          {isStale && (
+            <span
+              className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border"
+              style={{
+                background: "var(--status-err-soft)",
+                borderColor: "var(--status-err)",
+                color: "var(--status-err)",
+              }}
+            >
+              stale geometry · fix script error
+            </span>
+          )}
+          {partState.isolated && (
+            <span
+              className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border"
+              style={{
+                background: "var(--accent-amber-soft)",
+                borderColor: "var(--accent-amber)",
+                color: "var(--accent-amber)",
+              }}
+            >
+              isolated: {partState.isolated}
+            </span>
+          )}
+        </div>
+
+        {/* Overhang Heatmap Legend */}
+        {shading === "overhang" && (
+          <div
+            className="px-2 py-1 rounded border flex items-center gap-2 text-[9.5px]"
             style={{
               background: "var(--bg-surface)",
               borderColor: "var(--border-strong)",
-              color: "var(--accent-amber)",
+              color: "var(--text-secondary)",
             }}
           >
-            <span
-              className="w-1.5 h-1.5 rounded-full animate-pulse"
-              style={{ background: "var(--accent-amber)" }}
-            />
-            evaluating
-          </span>
+            <Flame size={10} style={{ color: "var(--status-err)" }} />
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full" style={{ background: "#f23d33" }} />
+              &gt;45° Support
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full" style={{ background: "#f59e0b" }} />
+              30-45° Caution
+            </span>
+          </div>
         )}
-        {isStale && (
-          <span
-            className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border"
+
+        {/* Build plate badge */}
+        {showBuildPlate && (
+          <div
+            className="px-2 py-0.5 rounded border text-[9.5px] uppercase tracking-wider"
             style={{
-              background: "var(--status-err-soft)",
-              borderColor: "var(--status-err)",
-              color: "var(--status-err)",
-            }}
-          >
-            stale geometry · fix script error
-          </span>
-        )}
-        {partState.isolated && (
-          <span
-            className="px-2 py-0.5 text-[10px] uppercase tracking-wider rounded border"
-            style={{
-              background: "var(--accent-amber-soft)",
+              background: "var(--bg-surface)",
               borderColor: "var(--accent-amber)",
               color: "var(--accent-amber)",
             }}
           >
-            isolated: {partState.isolated}
-          </span>
+            256×256 mm PEI Build Plate
+          </div>
+        )}
+
+        {/* Caliper mode prompt */}
+        {measureMode && (
+          <div
+            className="px-2 py-1 rounded border text-[10px] flex items-center gap-2 pointer-events-auto"
+            style={{
+              background: "var(--bg-surface)",
+              borderColor: "var(--status-ok)",
+              color: "var(--status-ok)",
+            }}
+          >
+            <Crosshair size={11} />
+            <span>
+              {measurePointCount === 0
+                ? "Click point A on mesh"
+                : measurePointCount === 1
+                  ? "Click point B to measure"
+                  : "Click mesh for new pair"}
+            </span>
+            {measurePointCount > 0 && (
+              <button
+                type="button"
+                onClick={() => controllerRef.current?.clearMeasurement()}
+                className="p-0.5 rounded hover:bg-[var(--bg-hover)] cursor-pointer"
+                title="Clear measurement"
+              >
+                <X size={10} />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Top-right camera preset strip */}
-      <div
-        className="absolute top-3 right-3 z-10 flex items-center rounded border overflow-hidden whitespace-nowrap"
-        style={{
-          background: "var(--bg-surface)",
-          borderColor: "var(--border-hairline)",
-        }}
-      >
-        {CAMERA_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => controllerRef.current?.setCameraPreset(p.id)}
-            title={`${p.label} View (Key ${p.key})`}
-            className="px-2 py-1 text-[10px] tracking-wider hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            {p.label}
-          </button>
-        ))}
-        <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
-        <button
-          type="button"
-          onClick={() => setOrtho((v) => !v)}
-          title="Toggle Orthographic / Perspective"
-          className="px-2 py-1 text-[10px] tracking-wider transition-colors cursor-pointer"
+      {/* Top-right camera preset strip + Interactive 3D ViewCube */}
+      <div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
+        <div
+          className="flex items-center rounded border overflow-hidden whitespace-nowrap"
           style={{
-            color: ortho ? "var(--accent-amber)" : "var(--text-secondary)",
-            background: ortho ? "var(--accent-amber-soft)" : "transparent",
+            background: "var(--bg-surface)",
+            borderColor: "var(--border-hairline)",
           }}
         >
-          {ortho ? "ORTHO" : "PERSP"}
-        </button>
-        <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
-        <button
-          type="button"
-          onClick={() => controllerRef.current?.fitToView(true)}
-          title="Fit Model to View"
-          aria-label="Fit Model to View"
-          className="px-2 py-1 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-          style={{ color: "var(--text-secondary)" }}
-        >
-          <Maximize2 size={12} strokeWidth={1.7} />
-        </button>
+          {CAMERA_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => controllerRef.current?.setCameraPreset(p.id)}
+              title={`${p.label} View (Key ${p.key})`}
+              className="px-2 py-1 text-[10px] tracking-wider hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
+          <button
+            type="button"
+            onClick={() => setOrtho((v) => !v)}
+            title="Toggle Orthographic / Perspective"
+            className="px-2 py-1 text-[10px] tracking-wider transition-colors cursor-pointer"
+            style={{
+              color: ortho ? "var(--accent-amber)" : "var(--text-secondary)",
+              background: ortho ? "var(--accent-amber-soft)" : "transparent",
+            }}
+          >
+            {ortho ? "ORTHO" : "PERSP"}
+          </button>
+          <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
+          <button
+            type="button"
+            onClick={() => controllerRef.current?.fitToView(true)}
+            title="Fit Model to View"
+            aria-label="Fit Model to View"
+            className="px-2 py-1 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <Maximize2 size={12} strokeWidth={1.7} />
+          </button>
+        </div>
+
+        {/* Interactive 3D ViewCube */}
+        <ViewCube
+          ref={viewCubeRef}
+          onSelectView={(preset) => controllerRef.current?.setCameraPreset(preset)}
+        />
       </div>
 
-      {/* Popover for Explode / Section Plane */}
+      {/* Popover for Explode / Section / Studio Lighting */}
       {showControlsPopover && (
         <div
           className="absolute bottom-14 left-1/2 -translate-x-1/2 z-20 px-3 py-2.5 rounded border w-72"
@@ -410,6 +563,34 @@ export function ThreeViewport({
                 onChange={(e) => setExplode(Number(e.target.value))}
                 className="oc-slider"
               />
+            </div>
+          ) : showControlsPopover === "lighting" ? (
+            <div className="flex flex-col gap-2">
+              <span
+                className="text-[10px] uppercase tracking-wider"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                Studio HDR Lighting Rig
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {LIGHTING_PRESETS.map((lp) => (
+                  <button
+                    key={lp.id}
+                    type="button"
+                    onClick={() => setLighting(lp.id)}
+                    className="py-1 text-[10px] uppercase rounded border cursor-pointer"
+                    style={{
+                      borderColor:
+                        lighting === lp.id ? "var(--accent-amber)" : "var(--border-hairline)",
+                      background:
+                        lighting === lp.id ? "var(--accent-amber-soft)" : "var(--bg-canvas)",
+                      color: lighting === lp.id ? "var(--accent-amber)" : "var(--text-secondary)",
+                    }}
+                  >
+                    {lp.label}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -466,14 +647,13 @@ export function ThreeViewport({
 
       {/* Bottom floating CAD micro-toolbar */}
       <div
-        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 p-1 rounded border whitespace-nowrap"
+        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-0.5 p-1 rounded border whitespace-nowrap max-w-[96%] overflow-x-auto"
         style={{
           background: "var(--bg-surface)",
           borderColor: "var(--border-strong)",
           boxShadow: "var(--shadow-float)",
         }}
       >
-        {/* Shading mode segmented control */}
         <div className="flex items-center">
           {SHADING_OPTIONS.map((opt) => {
             const active = shading === opt.id;
@@ -481,8 +661,9 @@ export function ThreeViewport({
               <button
                 key={opt.id}
                 type="button"
+                title={opt.title}
                 onClick={() => setShading(opt.id)}
-                className="px-2 py-1 text-[10px] uppercase tracking-wider rounded-[3px] transition-colors cursor-pointer whitespace-nowrap"
+                className="px-1.5 py-1 text-[10px] uppercase tracking-wider rounded-[3px] transition-colors cursor-pointer whitespace-nowrap"
                 style={{
                   background: active ? "var(--accent-bg)" : "transparent",
                   color: active ? "var(--accent-fg)" : "var(--text-secondary)",
@@ -495,15 +676,13 @@ export function ThreeViewport({
           })}
         </div>
 
-        <div className="w-px h-4 mx-1 shrink-0" style={{ background: "var(--border-hairline)" }} />
+        <div className="w-px h-4 mx-0.5 shrink-0" style={{ background: "var(--border-hairline)" }} />
 
         <button
           type="button"
-          onClick={() =>
-            setShowControlsPopover((p) => (p === "explode" ? null : "explode"))
-          }
+          onClick={() => setShowControlsPopover((p) => (p === "explode" ? null : "explode"))}
           title="Exploded View"
-          className="px-2 py-1 text-[10px] uppercase tracking-wider rounded-[3px] flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--bg-hover)] whitespace-nowrap"
+          className="px-1.5 py-1 text-[10px] uppercase tracking-wider rounded-[3px] flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--bg-hover)] whitespace-nowrap"
           style={{
             color:
               explode > 0 || showControlsPopover === "explode"
@@ -512,7 +691,7 @@ export function ThreeViewport({
             background: explode > 0 ? "var(--accent-amber-soft)" : "transparent",
           }}
         >
-          <Layers size={12} strokeWidth={1.6} />
+          <Layers size={11} strokeWidth={1.6} />
           Explode
         </button>
 
@@ -520,7 +699,7 @@ export function ThreeViewport({
           type="button"
           onClick={() => setShowControlsPopover((p) => (p === "clip" ? null : "clip"))}
           title="Cross-Section Clipping Plane"
-          className="px-2 py-1 text-[10px] uppercase tracking-wider rounded-[3px] flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--bg-hover)] whitespace-nowrap"
+          className="px-1.5 py-1 text-[10px] uppercase tracking-wider rounded-[3px] flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--bg-hover)] whitespace-nowrap"
           style={{
             color:
               clipAxis !== "none" || showControlsPopover === "clip"
@@ -529,7 +708,7 @@ export function ThreeViewport({
             background: clipAxis !== "none" ? "var(--accent-amber-soft)" : "transparent",
           }}
         >
-          <Scissors size={12} strokeWidth={1.6} />
+          <Scissors size={11} strokeWidth={1.6} />
           Section
         </button>
 
@@ -538,17 +717,60 @@ export function ThreeViewport({
           onClick={() => setShowDimensions((d) => !d)}
           title="Toggle Live 3D Dimension Callouts"
           aria-label="Toggle Live 3D Dimensions"
-          className="px-2 py-1 text-[10px] uppercase tracking-wider rounded-[3px] flex items-center gap-1 transition-colors cursor-pointer hover:bg-[var(--bg-hover)] whitespace-nowrap"
+          className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
           style={{
             color: showDimensions ? "var(--accent-amber)" : "var(--text-secondary)",
             background: showDimensions ? "var(--accent-amber-soft)" : "transparent",
           }}
         >
           <Ruler size={12} strokeWidth={1.6} />
-          Dims
         </button>
 
-        <div className="w-px h-4 mx-1 shrink-0" style={{ background: "var(--border-hairline)" }} />
+        <button
+          type="button"
+          onClick={() => setMeasureMode((m) => !m)}
+          title="3D Point-to-Point Caliper Measure"
+          aria-label="Toggle 3D Caliper Measure"
+          className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
+          style={{
+            color: measureMode ? "var(--status-ok)" : "var(--text-secondary)",
+            background: measureMode ? "var(--status-ok-soft)" : "transparent",
+          }}
+        >
+          <Crosshair size={12} strokeWidth={1.6} />
+        </button>
+
+        <div className="w-px h-4 mx-0.5 shrink-0" style={{ background: "var(--border-hairline)" }} />
+
+        <button
+          type="button"
+          onClick={() => setShowBuildPlate((b) => !b)}
+          title="Toggle 256×256mm 3D Printer PEI Build Plate"
+          aria-label="Toggle 3D Printer Build Plate"
+          className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
+          style={{
+            color: showBuildPlate ? "var(--accent-amber)" : "var(--text-secondary)",
+            background: showBuildPlate ? "var(--accent-amber-soft)" : "transparent",
+          }}
+        >
+          <Printer size={12} strokeWidth={1.6} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowControlsPopover((p) => (p === "lighting" ? null : "lighting"))}
+          title="Studio HDR Lighting Presets"
+          aria-label="Studio Lighting Presets"
+          className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
+          style={{
+            color:
+              lighting !== "studio" || showControlsPopover === "lighting"
+                ? "var(--accent-amber)"
+                : "var(--text-secondary)",
+          }}
+        >
+          <SunMedium size={12} strokeWidth={1.6} />
+        </button>
 
         <button
           type="button"
@@ -567,7 +789,7 @@ export function ThreeViewport({
           title="Toggle Reference Grid"
           aria-label="Toggle Reference Grid"
           className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
-          style={{ color: showGrid ? "var(--text-primary)" : "var(--text-muted)" }}
+          style={{ color: showGrid && !showBuildPlate ? "var(--text-primary)" : "var(--text-muted)" }}
         >
           <Grid3X3 size={12} strokeWidth={1.6} />
         </button>
@@ -622,18 +844,6 @@ export function ThreeViewport({
           <div className="text-xs">Write Sculta-Pipe code to synthesize geometry</div>
         </div>
       )}
-
-      {/* Subtle corner badge showing click-to-select tip (only on ultra-wide to avoid touching toolbar) */}
-      <div
-        className="absolute top-3 left-3 z-0 hidden 2xl:flex items-center gap-1 text-[10px] pointer-events-none"
-        style={{
-          color: "var(--text-muted)",
-          opacity: isEvaluating || isStale || partState.isolated || recordingSec !== null ? 0 : 0.85,
-        }}
-      >
-        <Eye size={11} strokeWidth={1.5} />
-        <span>Click mesh to inspect · Drop STL/GLB</span>
-      </div>
     </div>
   );
 }

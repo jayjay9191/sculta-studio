@@ -12,12 +12,14 @@ const galleryTs = readFileSync(resolve(root, "src/presets/gallery.ts"), "utf8");
 const entryRegex = /id:\s*"([^"]+)"[\s\S]*?code:\s*`([\s\S]*?)`,\s*\}/g;
 
 const showcaseIds = new Set([
-  "spur-gears",
+  "turbo-impeller",
   "planetary-gears",
   "oldham-coupling",
+  "geneva-drive",
   "radial-heatsink",
-  "anodized-enclosure",
   "twisted-vase",
+  "spur-gears",
+  "anodized-enclosure",
 ]);
 
 const engine = await loadSculta();

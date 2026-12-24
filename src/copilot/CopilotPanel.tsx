@@ -101,8 +101,27 @@ export function CopilotPanel({ currentCode, queuedPrompt, onApplyCode }: Copilot
         { role: "user", content: prompt },
       ];
 
-      setStatusMsg(`Generating with ${config.model}...`);
-      let reply = await completeChat(config, history);
+      const assistantTurnId = Date.now() + 1;
+      setTurns((prev) => [
+        ...prev,
+        {
+          id: assistantTurnId,
+          role: "assistant",
+          text: "",
+        },
+      ]);
+
+      setStatusMsg(`Streaming from ${config.model}...`);
+      let reply = await completeChat(config, history, undefined, (partial) => {
+        const cleanProse = partial.replace(/```[\s\S]*?(?:```|$)/g, "").trim();
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === assistantTurnId
+              ? { ...t, text: cleanProse || "Synthesizing Sculta-Pipe script..." }
+              : t
+          )
+        );
+      });
       let codeBlock = extractScultaCodeBlock(reply);
       let verified: UiTurn["verified"];
       let verifyNote: string | undefined;
@@ -153,17 +172,19 @@ export function CopilotPanel({ currentCode, queuedPrompt, onApplyCode }: Copilot
         }
       }
 
-      setTurns((prev) => [
-        ...prev,
-        {
-          id: Date.now() + 1,
-          role: "assistant",
-          text: reply.replace(/```[\s\S]*?```/g, "").trim() || "Updated parametric Sculta script.",
-          codeBlock: codeBlock ?? undefined,
-          verified,
-          verifyNote,
-        },
-      ]);
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === assistantTurnId
+            ? {
+                ...t,
+                text: reply.replace(/```[\s\S]*?```/g, "").trim() || "Updated parametric Sculta script.",
+                codeBlock: codeBlock ?? undefined,
+                verified,
+                verifyNote,
+              }
+            : t
+        )
+      );
       setStatusMsg(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

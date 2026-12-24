@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, Camera, Clock, Palette, ShieldCheck, Sparkles, Terminal } from "lucide-react";
+import {
+  Box,
+  Camera,
+  Clock,
+  FolderOpen,
+  Palette,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from "lucide-react";
 import type { ScultaFeaturesResult, ScultaInvariants, ScultaLintReport } from "sculta-3d";
 import { getScultaClient } from "./engine/client";
 import { extractParams, updateParamInCode } from "./engine/params";
@@ -11,7 +21,7 @@ import { ReferenceDrawer } from "./editor/ReferenceDrawer";
 import { HistoryDrawer } from "./editor/HistoryDrawer";
 import { ThreeViewport } from "./viewport/ThreeViewport";
 import { BlueprintView } from "./viewport/BlueprintView";
-import type { CameraPreset, ScenePartState } from "./viewport/sceneController";
+import type { CameraPreset, RenderTelemetry, ScenePartState } from "./viewport/sceneController";
 import { PartsTree } from "./inspector/PartsTree";
 import { QualityPanel } from "./inspector/QualityPanel";
 import { CopilotPanel } from "./copilot/CopilotPanel";
@@ -19,6 +29,7 @@ import { TopBar, type CenterViewMode } from "./ui/TopBar";
 import { StatusBar } from "./ui/StatusBar";
 import { CommandPalette, type PaletteCommand } from "./ui/CommandPalette";
 import { ExportModal } from "./ui/ExportModal";
+import { ShortcutsModal } from "./ui/ShortcutsModal";
 import { decodeShareHash, encodeShareHash } from "./utils/share";
 import { loadLocale, saveLocale, UI_STRINGS, type Locale } from "./i18n/locale";
 import {
@@ -81,6 +92,8 @@ export default function App() {
   const [wasmReady, setWasmReady] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
+  const [evalHistoryMs, setEvalHistoryMs] = useState<number[]>([]);
+  const [telemetry, setTelemetry] = useState<RenderTelemetry | null>(null);
   const [unit, setUnit] = useState<string>("mm");
   const [glbBuffer, setGlbBuffer] = useState<ArrayBuffer | null>(null);
   const [parts, setParts] = useState<Record<string, ScultaInvariants>>({});
@@ -95,18 +108,25 @@ export default function App() {
     hidden: new Set(),
     isolated: null,
     selected: null,
+    hovered: null,
   });
   const [focusPartRequest, setFocusPartRequest] = useState<{ name: string; nonce: number } | null>(
     null
   );
+  const [jumpToPart, setJumpToPart] = useState<{ name: string; nonce: number } | null>(null);
   const [cameraPresetRequest, setCameraPresetRequest] = useState<{
     preset: CameraPreset;
     nonce: number;
   } | null>(null);
 
+  const [animatingParam, setAnimatingParam] = useState<string | null>(null);
+  const animDirRef = useRef<1 | -1>(1);
+  const animInFlightRef = useRef<boolean>(false);
+
   const [uploadedAssets, setUploadedAssets] = useState<string[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [queuedAiPrompt, setQueuedAiPrompt] = useState<{ text: string; nonce: number } | null>(
     null
@@ -145,6 +165,7 @@ export default function App() {
       if (!isLatest) return;
 
       setElapsedMs(payload.elapsedMs);
+      setEvalHistoryMs((prev) => [...prev.slice(-13), payload.elapsedMs]);
       setUnit(payload.unit);
       if (payload.ok) {
         setEvalError(null);
@@ -197,8 +218,52 @@ export default function App() {
   const params = useMemo(() => extractParams(code), [code]);
   const partNames = useMemo(() => Object.keys(parts), [parts]);
 
+  // Live parametric animation loop (waits cleanly for each WASM frame)
+  useEffect(() => {
+    if (!animatingParam) return;
+    let cancelled = false;
+
+    const timer = window.setInterval(async () => {
+      if (cancelled || animInFlightRef.current) return;
+      const currentParams = extractParams(latestCodeRef.current);
+      const target = currentParams.find((p) => p.name === animatingParam);
+      if (!target) {
+        setAnimatingParam(null);
+        return;
+      }
+
+      const span = target.max - target.min;
+      const stepSize = Math.max(target.step, span / 48);
+      let nextVal = target.value + animDirRef.current * stepSize;
+      if (nextVal >= target.max) {
+        nextVal = target.max;
+        animDirRef.current = -1;
+      } else if (nextVal <= target.min) {
+        nextVal = target.min;
+        animDirRef.current = 1;
+      }
+
+      const updated = updateParamInCode(latestCodeRef.current, target.name, nextVal);
+      setCode(updated);
+      latestCodeRef.current = updated;
+      animInFlightRef.current = true;
+      try {
+        await runEval(updated, false);
+      } finally {
+        animInFlightRef.current = false;
+      }
+    }, 65);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      runEval(latestCodeRef.current, true);
+    };
+  }, [animatingParam, runEval]);
+
   const handleChangeParam = useCallback(
     (name: string, value: number, isDragging: boolean) => {
+      if (animatingParam === name) setAnimatingParam(null);
       const updated = updateParamInCode(latestCodeRef.current, name, value);
       setCode(updated);
       latestCodeRef.current = updated;
@@ -211,7 +276,7 @@ export default function App() {
         runEval(updated, true);
       }
     },
-    [runEval]
+    [animatingParam, runEval]
   );
 
   const handleCommitParam = useCallback(() => {
@@ -220,11 +285,12 @@ export default function App() {
 
   const handleSelectPreset = useCallback(
     (preset: ModelPreset) => {
+      setAnimatingParam(null);
       setActiveProject(null);
       setPresetId(preset.id);
       setCode(preset.code);
       latestCodeRef.current = preset.code;
-      setPartState({ hidden: new Set(), isolated: null, selected: null });
+      setPartState({ hidden: new Set(), isolated: null, selected: null, hovered: null });
       setResetCameraNonce((n) => n + 1);
       if (window.location.hash) {
         history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -236,11 +302,12 @@ export default function App() {
 
   const handleLoadProject = useCallback(
     (proj: SavedProject) => {
+      setAnimatingParam(null);
       setActiveProject(proj);
       setPresetId("custom");
       setCode(proj.code);
       latestCodeRef.current = proj.code;
-      setPartState({ hidden: new Set(), isolated: null, selected: null });
+      setPartState({ hidden: new Set(), isolated: null, selected: null, hovered: null });
       setResetCameraNonce((n) => n + 1);
       runEval(proj.code, true);
     },
@@ -280,6 +347,35 @@ export default function App() {
     setTimeout(() => setJustSnapped(false), 1200);
   }, [partNames.length]);
 
+  const handleSaveLocalFile = useCallback(() => {
+    const slug = activeProject
+      ? activeProject.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+      : presetId === "custom"
+        ? "model"
+        : presetId;
+    const blob = new Blob([latestCodeRef.current], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}.sculta`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [activeProject, presetId]);
+
+  const handleOpenLocalFile = useCallback(
+    async (file: File) => {
+      const text = await file.text();
+      setAnimatingParam(null);
+      setPresetId("custom");
+      setActiveProject(null);
+      setCode(text);
+      latestCodeRef.current = text;
+      setResetCameraNonce((n) => n + 1);
+      runEval(text, true);
+    },
+    [runEval]
+  );
+
   const handleInsertSnippet = useCallback(
     (snippet: string) => {
       const trimmed = latestCodeRef.current.replace(/\s+$/, "");
@@ -292,6 +388,7 @@ export default function App() {
   );
 
   const handleResetPreset = useCallback(() => {
+    setAnimatingParam(null);
     if (activeProject) {
       handleLoadProject(activeProject);
       return;
@@ -354,15 +451,28 @@ export default function App() {
 
   const handleSelectPart = useCallback((name: string | null) => {
     setPartState((prev) => ({ ...prev, selected: name }));
+    if (name) {
+      setJumpToPart({ name, nonce: Date.now() });
+    }
+  }, []);
+
+  const handleHoverPart = useCallback((name: string | null) => {
+    setPartState((prev) => ({ ...prev, hovered: name }));
   }, []);
 
   const handlePartsDiscovered = useCallback(() => {}, []);
 
+  // Global keyboard shortcuts (Cmd/Ctrl+K, Cmd/Ctrl+S, ?, 1-4 views)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((o) => !o);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        handleSaveLocalFile();
         return;
       }
 
@@ -375,6 +485,12 @@ export default function App() {
           target.isContentEditable ||
           target.closest(".cm-editor") !== null);
       if (inEditable || paletteOpen || exportOpen) return;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((s) => !s);
+        return;
+      }
 
       const viewKeys: Record<string, CameraPreset> = {
         "1": "iso",
@@ -389,7 +505,7 @@ export default function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, exportOpen, viewMode]);
+  }, [paletteOpen, exportOpen, viewMode, handleSaveLocalFile]);
 
   useEffect(() => {
     if (!draggingSplit) return;
@@ -416,10 +532,24 @@ export default function App() {
         run: () => runEval(latestCodeRef.current, true),
       },
       {
+        id: "save-sculta-file",
+        group: "File",
+        label: "Download Current .sculta Script File",
+        hint: "⌘S",
+        run: () => handleSaveLocalFile(),
+      },
+      {
         id: "take-snapshot",
         group: "Workspace",
         label: "Save Revision Snapshot",
         run: () => handleCreateSnapshot(),
+      },
+      {
+        id: "open-shortcuts",
+        group: "Help",
+        label: "Show Keyboard Shortcuts & Parametric Guide",
+        hint: "?",
+        run: () => setShortcutsOpen(true),
       },
       {
         id: "toggle-reference",
@@ -507,6 +637,7 @@ export default function App() {
     locale,
     strict,
     runEval,
+    handleSaveLocalFile,
     handleCreateSnapshot,
     handleShareUrl,
     handleSelectPreset,
@@ -550,7 +681,7 @@ export default function App() {
         >
           {/* Editor pane header */}
           <div
-            className="h-8 px-3 border-b flex items-center justify-between shrink-0 select-none gap-1.5"
+            className="h-8 px-2.5 border-b flex items-center justify-between shrink-0 select-none gap-1"
             style={{
               background: "var(--bg-canvas)",
               borderColor: "var(--border-hairline)",
@@ -564,6 +695,41 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+              <label
+                title="Open local .sculta file"
+                className="p-1 rounded border hover:bg-[var(--bg-hover)] transition-colors cursor-pointer flex items-center"
+                style={{
+                  borderColor: "var(--border-hairline)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <FolderOpen size={10} />
+                <input
+                  type="file"
+                  accept=".sculta,.txt"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleOpenLocalFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={handleSaveLocalFile}
+                title="Download .sculta file (Ctrl/Cmd+S)"
+                aria-label="Download .sculta file"
+                className="p-1 rounded border hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                style={{
+                  borderColor: "var(--border-hairline)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <Save size={10} />
+              </button>
+
               <button
                 type="button"
                 onClick={() =>
@@ -581,7 +747,7 @@ export default function App() {
                 }}
               >
                 <Palette size={10} />
-                <span className="hidden sm:inline">{t.cheatsheet}</span>
+                <span className="hidden xl:inline">{t.cheatsheet}</span>
               </button>
 
               <button
@@ -601,7 +767,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLeftDrawer((d) => (d === "history" ? "none" : "history"))}
-                title="Revision snapshot timeline"
+                title="Revision snapshot timeline & diff"
                 className="text-[10px] px-1.5 py-0.5 rounded border flex items-center gap-1 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer tabular-nums"
                 style={{
                   borderColor:
@@ -637,6 +803,7 @@ export default function App() {
 
           <HistoryDrawer
             open={leftDrawer === "history"}
+            currentCode={code}
             snapshots={snapshots}
             onRestore={(snapCode) => {
               setCode(snapCode);
@@ -650,6 +817,7 @@ export default function App() {
           <ScultaEditor
             code={code}
             error={evalError}
+            jumpToPart={jumpToPart}
             onChange={handleCodeChange}
             onRunNow={() => runEval(latestCodeRef.current, true)}
             onAskAiFix={(errText) => {
@@ -664,6 +832,11 @@ export default function App() {
 
           <ParametricBar
             params={params}
+            animatingParam={animatingParam}
+            onToggleAnimateParam={(name) => {
+              animDirRef.current = 1;
+              setAnimatingParam((prev) => (prev === name ? null : name));
+            }}
             onChangeParam={handleChangeParam}
             onCommitParam={handleCommitParam}
             onResetPreset={handleResetPreset}
@@ -692,6 +865,7 @@ export default function App() {
               onSelectPart={handleSelectPart}
               onPartsDiscovered={handlePartsDiscovered}
               onUploadAsset={handleUploadAsset}
+              onTelemetry={setTelemetry}
             />
           ) : (
             <BlueprintView
@@ -759,6 +933,7 @@ export default function App() {
                   partState={partState}
                   uploadedAssets={uploadedAssets}
                   onSelectPart={handleSelectPart}
+                  onHoverPart={handleHoverPart}
                   onToggleHide={handleToggleHide}
                   onToggleIsolate={handleToggleIsolate}
                   onFocusPart={(name) => setFocusPartRequest({ name, nonce: Date.now() })}
@@ -800,8 +975,11 @@ export default function App() {
         isEvaluating={isEvaluating}
         hasError={evalError !== null}
         elapsedMs={elapsedMs}
+        evalHistoryMs={evalHistoryMs}
+        telemetry={telemetry}
         unit={unit}
         parts={parts}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
       <CommandPalette
@@ -809,6 +987,8 @@ export default function App() {
         commands={paletteCommands}
         onClose={() => setPaletteOpen(false)}
       />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <ExportModal
         open={exportOpen}

@@ -114,7 +114,8 @@ export function extractScultaCodeBlock(text: string): string | null {
 export async function completeChat(
   config: AiConfig,
   messages: ChatMessage[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  onDelta?: (partialText: string) => void
 ): Promise<string> {
   const endpoint = `${config.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = {
@@ -124,6 +125,7 @@ export async function completeChat(
     headers.Authorization = `Bearer ${config.apiKey.trim()}`;
   }
 
+  const useStream = Boolean(onDelta);
   const resp = await fetch(endpoint, {
     method: "POST",
     headers,
@@ -131,6 +133,7 @@ export async function completeChat(
     body: JSON.stringify({
       model: config.model.trim(),
       temperature: 0.25,
+      stream: useStream,
       messages,
     }),
   });
@@ -140,6 +143,41 @@ export async function completeChat(
     throw new Error(`AI API ${resp.status}: ${errText.slice(0, 280)}`);
   }
 
+  const contentType = resp.headers.get("content-type") ?? "";
+  if (useStream && resp.body && contentType.includes("text/event-stream")) {
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let full = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (payload === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(payload) as {
+            choices?: Array<{ delta?: { content?: string } }>;
+          };
+          const chunk = parsed.choices?.[0]?.delta?.content;
+          if (chunk) {
+            full += chunk;
+            onDelta?.(full);
+          }
+        } catch {
+          // Ignore partial SSE JSON chunks
+        }
+      }
+    }
+    if (full) return full;
+  }
+
   const data = (await resp.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
@@ -147,5 +185,6 @@ export async function completeChat(
   if (!content) {
     throw new Error("Empty completion returned by model.");
   }
+  onDelta?.(content);
   return content;
 }

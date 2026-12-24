@@ -28,6 +28,7 @@ z1 = 12        # @range(8, 22, 1)      @label(Pinion Teeth)
 z2 = 24        # @range(16, 36, 2)     @label(Wheel Teeth)
 h = 8.0        # @range(4.0, 18.0, 0.5) @label(Face Width)
 holes = 6      # @range(4, 8, 1)       @label(Web Holes)
+drive = 0.0    # @range(0, 180, 6)     @label(Drive Angle °)
 
 cd = m * (z1 + z2) / 2
 web_r = m * z2 * 0.28
@@ -38,11 +39,12 @@ def ring(n, r, z=0) = [(r * cos(2 * pi * i / n), r * sin(2 * pi * i / n), z) for
 _cut = cyl(hole_r, h + 4)
 
 pinion = gear(z1, module=m, h=h, bore=3.0, z0=0)
+  | rot(0, 0, drive)
   | mat("hardened_steel", color=(0.64, 0.69, 0.76), metallic=0.92, roughness=0.22)
 
 wheel = gear(z2, module=m, h=h, bore=4.5, z0=0)
   | cut(_cut, at=ring(holes, web_r, h / 2))
-  | rot(0, 0, 180 / z2)
+  | rot(0, 0, 180 / z2 - drive * z1 / z2)
   | move(cd, 0, 0)
   | mat("machined_brass", color=(0.84, 0.67, 0.30), metallic=0.88, roughness=0.26)
 
@@ -531,6 +533,197 @@ brass_totem = cyl(9.5, h + 14.0, segs=36, z0=3.7)
   | bevel(top_rim, 2.0)
   | move(-w * 0.26, 0, 0)
   | mat("satin_brass", color=(0.85, 0.68, 0.30), metallic=0.90, roughness=0.25)
+`,
+  },
+  {
+    id: "turbo-impeller",
+    name: "Turbocharger Impeller",
+    nameZh: "CNC 涡轮增压多叶片叶轮",
+    category: "Mechanical",
+    unit: "mm",
+    tagline: "Revolved aerodynamic hub with canted radial compressor blades & locknut",
+    taglineZh: "旋转流线型轮毂、多片倾角离心压气机叶片与阳极黑轴锁螺母",
+    code: `# CNC Centrifugal Turbocharger Impeller Rotor
+units("mm")
+
+tip_r = 36.0    # @range(26, 48, 1)     @label(Rotor Radius)
+height = 24.0   # @range(16, 36, 1)     @label(Impeller Height)
+blades = 10     # @range(6, 14, 1)      @label(Blade Count)
+blade_t = 1.8   # @range(1.2, 3.0, 0.2) @label(Blade Thick)
+tilt = 22.0     # @range(8, 36, 2)      @label(Blade Pitch °)
+
+hub_r = tip_r * 0.36
+blade_len = tip_r - hub_r * 0.72
+
+_hub = revolve([
+  (0, 0),
+  (tip_r, 0),
+  (tip_r, 3.2),
+  (tip_r * 0.74, height * 0.22),
+  (hub_r * 1.15, height * 0.58),
+  (hub_r * 0.72, height),
+  (0, height)
+], segs=48)
+
+_vanes = [
+  box(blade_len, blade_t, height * 0.72, z0=2.4)
+    | rot(tilt, 0, 0)
+    | move(hub_r * 0.78 + blade_len / 2, 0, 0)
+    | rot(0, 0, 360 * i / blades)
+  for i in range(blades)
+]
+
+impeller = _hub
+  | add(_vanes)
+  | intersect(cyl(tip_r, height + 6, segs=48, z0=-1))
+  | cut(cyl(4.2, height + 8, segs=32, z0=-2))
+  | mat("billet_alu", color=(0.78, 0.81, 0.85), metallic=0.92, roughness=0.22)
+
+locknut = cyl(hub_r * 0.58, 5.0, segs=6, z0=height + 0.2)
+  | bevel(top_rim, 0.8)
+  | cut(cyl(4.2, 10, segs=24, z0=height - 2))
+  | mat("anodized_nut", color=(0.18, 0.20, 0.24), metallic=0.84, roughness=0.30)
+`,
+  },
+  {
+    id: "artisan-keycap",
+    name: "MX Mechanical Keycap",
+    nameZh: "MX 机械键盘个性键帽",
+    category: "Enclosure",
+    unit: "mm",
+    tagline: "1U sculpted OEM profile keycap with watertight Cherry MX cross stem",
+    taglineZh: "标准 1U OEM 梯形球面键帽，内置精密 Cherry MX 十字菊花轴心",
+    code: `# 1U OEM Mechanical Keyboard Keycap with Cherry MX Stem
+units("mm")
+
+base_w = 18.0   # @range(16.5, 22.0, 0.5) @label(Base Width)
+top_w = 13.4    # @range(11.0, 15.5, 0.2) @label(Top Width)
+h = 10.5        # @range(7.5, 14.5, 0.5)  @label(Keycap Height)
+wall = 1.6      # @range(1.2, 2.4, 0.1)   @label(Shell Wall)
+stem_h = 6.2    # @range(4.5, 8.0, 0.2)   @label(MX Stem Depth)
+
+hb = base_w / 2
+ht = top_w / 2
+hbi = hb - wall
+hti = ht - wall
+
+s0 = [(-hb, -hb), (hb, -hb), (hb, hb), (-hb, hb)]
+s1 = [(-ht, -ht), (ht, -ht), (ht, ht), (-ht, ht)]
+s0i = [(-hbi, -hbi), (hbi, -hbi), (hbi, hbi), (-hbi, hbi)]
+s1i = [(-hti, -hti), (hti, -hti), (hti, hti), (-hti, hti)]
+
+_outer = loft([(0, s0), (h, s1)], segs=4)
+  | bevel(vertical, 1.2, segs=3)
+
+_cavity = loft([(-0.5, s0i), (h - wall, s1i)], segs=4)
+
+_cap_shell = _outer
+  | cut(_cavity)
+
+_mx_stem = cyl(2.75, stem_h, segs=28, z0=h - wall - stem_h + 0.4)
+  | cut(box(4.15, 1.35, stem_h + 2, z0=h - wall - stem_h - 0.5))
+  | cut(box(1.35, 4.15, stem_h + 2, z0=h - wall - stem_h - 0.5))
+
+keycap = _cap_shell
+  | add(_mx_stem)
+  | mat("pbt_obsidian", color=(0.16, 0.16, 0.18), metallic=0.06, roughness=0.58)
+
+legend = text3d("A", height=4.6, depth=0.6)
+  | align_z0(h + 0.05)
+  | mat("amber_inlay", color=(0.94, 0.62, 0.14), metallic=0.15, roughness=0.40)
+`,
+  },
+  {
+    id: "acoustic-grille",
+    name: "Braun Speaker Grille",
+    nameZh: "博朗风极简多孔音箱面板",
+    category: "Architectural",
+    unit: "mm",
+    tagline: "Dieter Rams inspired concentric perforated aluminum speaker faceplate",
+    taglineZh: "致敬 Dieter Rams 的极简同心圆阵穿孔铝合金音箱前面板配吸音背衬",
+    code: `# Dieter Rams Inspired Concentric Perforated Speaker Faceplate
+units("mm")
+
+w = 96.0       # @range(76, 130, 2)    @label(Panel Size)
+t = 4.2        # @range(2.5, 8.0, 0.5) @label(Plate Thick)
+corner = 8.0   # @range(2.0, 14.0, 1)  @label(Corner Radius)
+hole_r = 2.0   # @range(1.2, 2.8, 0.2) @label(Hole Radius)
+ring_n = 12    # @range(8, 16, 2)      @label(Outer Ring Holes)
+
+def ring(n, rad) = [(rad * cos(2 * pi * i / n), rad * sin(2 * pi * i / n), 0) for i in range(n)]
+
+r1 = w * 0.14
+r2 = w * 0.27
+r3 = w * 0.39
+
+_c0 = cyl(hole_r, t + 6, segs=16, z0=-2)
+_c1 = cyl(hole_r, t + 6, segs=16, z0=-2, at=ring(6, r1))
+_c2 = cyl(hole_r, t + 6, segs=16, z0=-2, at=ring(ring_n, r2))
+_c3 = cyl(hole_r, t + 6, segs=16, z0=-2, at=ring(ring_n + 6, r3))
+
+faceplate = box(w, w, t, z0=0)
+  | bevel(vertical, corner, segs=4)
+  | cut(_c0)
+  | cut(_c1)
+  | cut(_c2)
+  | cut(_c3)
+  | mat("silver_alu", color=(0.82, 0.81, 0.78), metallic=0.84, roughness=0.30)
+
+acoustic_mesh = box(w - 8, w - 8, 1.8, z0=-2.0)
+  | bevel(vertical, max(1.0, corner - 3), segs=3)
+  | mat("matte_charcoal", color=(0.13, 0.13, 0.14), metallic=0.10, roughness=0.82)
+`,
+  },
+  {
+    id: "geneva-drive",
+    name: "Geneva Intermittent Drive",
+    nameZh: "马耳他十字间歇机构",
+    category: "Mechanical",
+    unit: "mm",
+    tagline: "4-slot Maltese cross wheel paired with rotating drive crank & index pin",
+    taglineZh: "四槽黄铜马耳他十字槽轮、钢制主动曲柄拨盘与可动拨销机构",
+    code: `# 4-Slot Maltese Cross Geneva Intermittent Mechanism
+units("mm")
+
+r_wheel = 28.0  # @range(22, 38, 1)     @label(Cross Radius)
+h = 6.5         # @range(4.0, 12.0, 0.5) @label(Wheel Thick)
+slot_w = 5.2    # @range(4.0, 7.2, 0.2) @label(Slot Width)
+crank = 0.0     # @range(-45, 45, 5)    @label(Crank Angle °)
+
+cd = r_wheel * 1.4142
+pin_r = (slot_w - 0.8) / 2
+crank_r = r_wheel * 0.92
+
+_slots = [
+  box(r_wheel * 0.85, slot_w, h + 4, z0=-2)
+    | move(r_wheel * 0.72, 0, 0)
+    | rot(0, 0, 90 * i)
+  for i in range(4)
+]
+
+_cutouts = [
+  cyl(r_wheel * 0.44, h + 4, segs=28, z0=-2)
+    | move(r_wheel * 1.02, 0, 0)
+    | rot(0, 0, 45 + 90 * i)
+  for i in range(4)
+]
+
+maltese_wheel = cyl(r_wheel, h, segs=48, z0=0)
+  | cut(_slots)
+  | cut(_cutouts)
+  | cut(cyl(4.0, h + 4, segs=28, z0=-2))
+  | mat("swiss_brass", color=(0.85, 0.68, 0.30), metallic=0.88, roughness=0.25)
+
+drive_crank = cyl(crank_r * 0.68, h * 0.6, segs=40, z0=-h * 0.75)
+  | add(cyl(pin_r, h + 2.5, segs=24, z0=-h * 0.3) | move(-crank_r * 0.56, 0, 0))
+  | rot(0, 0, crank)
+  | move(cd, 0, 0)
+  | mat("drive_steel", color=(0.66, 0.71, 0.78), metallic=0.92, roughness=0.22)
+
+base_plate = box(cd + r_wheel * 2.1, r_wheel * 2.2, 3.6, z0=-h * 0.75 - 4.0)
+  | bevel(vertical, 6.0, segs=4)
+  | move(cd / 2, 0, 0)
+  | mat("anodized_base", color=(0.16, 0.17, 0.19), metallic=0.75, roughness=0.38)
 `,
   },
 ];

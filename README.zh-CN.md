@@ -41,17 +41,17 @@
 
 ---
 
-## 内置 14 套全水密、零干涉参数化作品库
+## 内置 18 套全水密、零干涉参数化作品库
 
 所有内置预设均通过 Vitest 接入真实 `sculta-3d` WASM 内核测试——不仅校验默认参数下的**零装配干涉 (`Intersecting = 0`)**，还对**每一个滑块的最小值与最大值边界**做了全自动极值压测，确保怎么拖都 100% 水密零破面：
 
-| [▶ 行星齿轮传动系](https://jayjay9191.github.io/sculta-studio/?preset=planetary-gears) | [▶ 十字滑块联轴器三件套](https://jayjay9191.github.io/sculta-studio/?preset=oldham-coupling) | [▶ 放射状紫铜芯铝散热器](https://jayjay9191.github.io/sculta-studio/?preset=radial-heatsink) |
+| [▶ CNC 涡轮增压多叶片叶轮](https://jayjay9191.github.io/sculta-studio/?preset=turbo-impeller) | [▶ 行星齿轮传动系](https://jayjay9191.github.io/sculta-studio/?preset=planetary-gears) | [▶ 马耳他十字间歇机构](https://jayjay9191.github.io/sculta-studio/?preset=geneva-drive) |
 | :---: | :---: | :---: |
-| ![行星齿轮传动系](docs/gallery/planetary-gears-iso.png) | ![十字滑块联轴器](docs/gallery/oldham-coupling-iso.png) | ![放射状散热器](docs/gallery/radial-heatsink-iso.png) |
-| **[▶ 双材质啮合正齿轮组](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears)** | **[▶ 阳极氧化 CNC 仪器机箱](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure)** | **[▶ 建筑扭转雕塑花器](https://jayjay9191.github.io/sculta-studio/?preset=twisted-vase)** |
-| ![啮合正齿轮组](docs/gallery/spur-gears-iso.png) | ![阳极氧化机箱](docs/gallery/anodized-enclosure-iso.png) | ![建筑扭转花器](docs/gallery/twisted-vase-iso.png) |
+| ![涡轮叶轮](docs/gallery/turbo-impeller-iso.png) | ![行星齿轮传动系](docs/gallery/planetary-gears-iso.png) | ![马耳他十字机构](docs/gallery/geneva-drive-iso.png) |
+| **[▶ 十字滑块联轴器三件套](https://jayjay9191.github.io/sculta-studio/?preset=oldham-coupling)** | **[▶ 放射状紫铜芯铝散热器](https://jayjay9191.github.io/sculta-studio/?preset=radial-heatsink)** | **[▶ 建筑扭转雕塑花器](https://jayjay9191.github.io/sculta-studio/?preset=twisted-vase)** |
+| ![十字滑块联轴器](docs/gallery/oldham-coupling-iso.png) | ![放射状散热器](docs/gallery/radial-heatsink-iso.png) | ![建筑扭转花器](docs/gallery/twisted-vase-iso.png) |
 
-此外还内置：[五孔工业拉丝法兰](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange)、[钛合金螺旋六角螺栓](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt)、[NEMA-17 步进电机加强支架](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket)、[立体浮雕金属铭牌](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge)、[紫铜方转八角过渡风道](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct)、[指数扩张声学号角](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn)、[陶土手作弧柄马克杯](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug)、[包豪斯极简桌面收纳坞](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer)。
+此外还内置 12 套工业与创意作品：[双材质啮合正齿轮组](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears)、[阳极氧化 CNC 仪器机箱](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure)、[MX 机械键盘个性键帽](https://jayjay9191.github.io/sculta-studio/?preset=artisan-keycap)、[博朗风多孔音箱面板](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-grille)、[五孔工业拉丝法兰](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange)、[钛合金螺旋六角螺栓](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt)、[NEMA-17 步进电机加强支架](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket)、[立体浮雕金属铭牌](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge)、[紫铜方转八角过渡风道](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct)、[指数扩张声学号角](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn)、[陶土手作弧柄马克杯](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug)、[包豪斯极简桌面收纳坞](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer)。
 
 ---
 

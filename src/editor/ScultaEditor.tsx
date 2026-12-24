@@ -20,12 +20,32 @@ import { applyScultaFixes, parseScultaError } from "../engine/autofix";
 interface ScultaEditorProps {
   code: string;
   error: string | null;
+  jumpToPart?: { name: string; nonce: number } | null;
   onChange: (nextCode: string) => void;
   onRunNow: () => void;
   onAskAiFix?: (errorText: string) => void;
 }
 
 const setErrorLineEffect = StateEffect.define<number | null>();
+const setFocusLineEffect = StateEffect.define<number | null>();
+
+const focusLineField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(decos, tr) {
+    for (const eff of tr.effects) {
+      if (eff.is(setFocusLineEffect)) {
+        if (eff.value === null) return Decoration.none;
+        const lineNum = Math.min(Math.max(1, eff.value), tr.state.doc.lines);
+        const line = tr.state.doc.line(lineNum);
+        return Decoration.set([
+          Decoration.line({ attributes: { class: "cm-focus-part-line" } }).range(line.from),
+        ]);
+      }
+    }
+    return decos.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 const errorLineField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -78,6 +98,7 @@ function nudgeNumberAtCursor(view: EditorView, dir: 1 | -1): boolean {
 export function ScultaEditor({
   code,
   error,
+  jumpToPart,
   onChange,
   onRunNow,
   onAskAiFix,
@@ -106,6 +127,7 @@ export function ScultaEditor({
         scultaLanguage,
         openCodeHighlight,
         errorLineField,
+        focusLineField,
         autocompletion({ override: [scultaCompletionSource] }),
         keymap.of([
           {
@@ -179,6 +201,33 @@ export function ScultaEditor({
       effects: setErrorLineEffect.of(parsedError?.line ?? null),
     });
   }, [parsedError]);
+
+  // Smoothly scroll & pulse-highlight the definition line of a clicked 3D part
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !jumpToPart) return;
+    const escaped = jumpToPart.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const defRe = new RegExp(`^\\s*${escaped}\\s*=`);
+    let foundLine: number | null = null;
+    for (let i = 1; i <= view.state.doc.lines; i++) {
+      if (defRe.test(view.state.doc.line(i).text)) {
+        foundLine = i;
+        break;
+      }
+    }
+    if (foundLine === null) return;
+    const lineObj = view.state.doc.line(foundLine);
+    view.dispatch({
+      effects: [
+        setFocusLineEffect.of(foundLine),
+        EditorView.scrollIntoView(lineObj.from, { y: "center" }),
+      ],
+    });
+    const timer = window.setTimeout(() => {
+      viewRef.current?.dispatch({ effects: setFocusLineEffect.of(null) });
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [jumpToPart]);
 
   const handleApplyAutoFix = () => {
     if (!parsedError) return;

@@ -8,6 +8,7 @@ interface PartsTreeProps {
   partState: ScenePartState;
   uploadedAssets: string[];
   onSelectPart: (name: string | null) => void;
+  onHoverPart: (name: string | null) => void;
   onToggleHide: (name: string) => void;
   onToggleIsolate: (name: string) => void;
   onFocusPart: (name: string) => void;
@@ -21,6 +22,7 @@ export function PartsTree({
   partState,
   uploadedAssets,
   onSelectPart,
+  onHoverPart,
   onToggleHide,
   onToggleIsolate,
   onFocusPart,
@@ -69,6 +71,8 @@ export function PartsTree({
               <div
                 key={name}
                 onClick={() => onSelectPart(isSelected ? null : name)}
+                onMouseEnter={() => onHoverPart(name)}
+                onMouseLeave={() => onHoverPart(null)}
                 className="group rounded border px-2.5 py-2 transition-colors cursor-pointer"
                 style={{
                   background: isSelected ? "var(--bg-elevated)" : "transparent",
@@ -148,7 +152,7 @@ export function PartsTree({
         )}
       </div>
 
-      {/* Mounted local assets for load("...") */}
+      {/* Mounted local assets */}
       <div
         className="mt-auto border-t p-3 flex flex-col gap-2"
         style={{ borderColor: "var(--border-hairline)" }}

@@ -2,8 +2,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { createOverhangMaterial, type OverhangMaterialHandle } from "./overhangMaterial";
+import { computeCaliperMeasurement, type CaliperMeasurement } from "./measureMath";
 
-export type ShadingMode = "studio" | "clay" | "wireframe" | "xray";
+export type ShadingMode = "studio" | "clay" | "wireframe" | "xray" | "overhang";
+export type LightingPreset = "studio" | "warm" | "cool" | "dramatic";
 export type CameraPreset = "iso" | "front" | "back" | "right" | "left" | "top";
 export type ClipAxis = "none" | "x" | "y" | "z";
 
@@ -11,14 +14,18 @@ export interface ScenePartState {
   hidden: Set<string>;
   isolated: string | null;
   selected: string | null;
+  hovered?: string | null;
 }
 
 export interface ViewportOptions {
   theme: "dark" | "light";
   shading: ShadingMode;
+  lighting: LightingPreset;
   showGrid: boolean;
+  showBuildPlate: boolean;
   showEdges: boolean;
   showDimensions: boolean;
+  measureMode: boolean;
   turntable: boolean;
   unit: string;
   explode: number; // 0..1
@@ -33,6 +40,18 @@ export interface DimensionLabel2D {
   x: number;
   y: number;
   visible: boolean;
+}
+
+export interface MeasureOverlay2D {
+  measurement: CaliperMeasurement;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface RenderTelemetry {
+  calls: number;
+  triangles: number;
 }
 
 interface PartRecord {
@@ -68,7 +87,10 @@ export class SceneController {
 
   private modelRoot = new THREE.Group();
   private dimGroup = new THREE.Group();
+  private measureGroup = new THREE.Group();
+  private buildPlateGroup = new THREE.Group();
   private dimAnchors: { axis: "X" | "Y" | "Z"; worldPos: THREE.Vector3; meters: number }[] = [];
+  private measurePoints: THREE.Vector3[] = [];
   private gridHelper: THREE.GridHelper | null = null;
   private axesHelper: THREE.AxesHelper;
   private shadowFloor: THREE.Mesh;
@@ -84,14 +106,23 @@ export class SceneController {
   private hasFittedOnce = false;
 
   private options: ViewportOptions;
-  private partState: ScenePartState = { hidden: new Set(), isolated: null, selected: null };
+  private partState: ScenePartState = {
+    hidden: new Set(),
+    isolated: null,
+    selected: null,
+    hovered: null,
+  };
   private rafId = 0;
+  private frameCounter = 0;
   private resizeObserver: ResizeObserver;
   private clayMaterial: THREE.MeshStandardMaterial;
   private wireMaterial: THREE.MeshStandardMaterial;
   private xrayMaterial: THREE.MeshPhysicalMaterial;
+  private overhangHandle: OverhangMaterialHandle;
   private edgeMaterial: THREE.LineBasicMaterial;
   private dimLineMaterial: THREE.LineBasicMaterial;
+  private measureLineMaterial: THREE.LineBasicMaterial;
+  private measureDotMaterial: THREE.MeshBasicMaterial;
   private tweenAnim: {
     start: number;
     duration: number;
@@ -103,19 +134,31 @@ export class SceneController {
 
   private onSelectPart?: (name: string | null) => void;
   private onUpdateDimensions?: (labels: DimensionLabel2D[]) => void;
+  private onUpdateMeasure?: (overlay: MeasureOverlay2D | null, pointCount: number) => void;
+  private onCameraCssMatrix?: (cssMatrix3d: string) => void;
+  private onTelemetry?: (stats: RenderTelemetry) => void;
+  private lastCamSignature = "";
   private raycaster = new THREE.Raycaster();
   private pointerDownPos = { x: 0, y: 0 };
 
   constructor(
     container: HTMLElement,
     initialOptions: ViewportOptions,
-    onSelectPart?: (name: string | null) => void,
-    onUpdateDimensions?: (labels: DimensionLabel2D[]) => void
+    callbacks?: {
+      onSelectPart?: (name: string | null) => void;
+      onUpdateDimensions?: (labels: DimensionLabel2D[]) => void;
+      onUpdateMeasure?: (overlay: MeasureOverlay2D | null, pointCount: number) => void;
+      onCameraCssMatrix?: (cssMatrix3d: string) => void;
+      onTelemetry?: (stats: RenderTelemetry) => void;
+    }
   ) {
     this.container = container;
     this.options = { ...initialOptions };
-    this.onSelectPart = onSelectPart;
-    this.onUpdateDimensions = onUpdateDimensions;
+    this.onSelectPart = callbacks?.onSelectPart;
+    this.onUpdateDimensions = callbacks?.onUpdateDimensions;
+    this.onUpdateMeasure = callbacks?.onUpdateMeasure;
+    this.onCameraCssMatrix = callbacks?.onCameraCssMatrix;
+    this.onTelemetry = callbacks?.onTelemetry;
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -146,7 +189,14 @@ export class SceneController {
     this.perspCamera.position.set(0.14, 0.1, 0.15);
 
     const aspect = width / height;
-    this.orthoCamera = new THREE.OrthographicCamera(-0.1 * aspect, 0.1 * aspect, 0.1, -0.1, -50, 200);
+    this.orthoCamera = new THREE.OrthographicCamera(
+      -0.1 * aspect,
+      0.1 * aspect,
+      0.1,
+      -0.1,
+      -50,
+      200
+    );
     this.orthoCamera.position.copy(this.perspCamera.position);
 
     this.activeCamera = this.options.ortho ? this.orthoCamera : this.perspCamera;
@@ -186,8 +236,13 @@ export class SceneController {
     axisMat.opacity = 0.45;
     this.scene.add(this.axesHelper);
 
+    this.build256mmBuildPlate();
+    this.buildPlateGroup.visible = this.options.showBuildPlate;
+    this.scene.add(this.buildPlateGroup);
+
     this.scene.add(this.modelRoot);
     this.scene.add(this.dimGroup);
+    this.scene.add(this.measureGroup);
 
     this.clayMaterial = new THREE.MeshStandardMaterial({
       color: 0xd6d1c8,
@@ -213,6 +268,8 @@ export class SceneController {
       side: THREE.DoubleSide,
     });
 
+    this.overhangHandle = createOverhangMaterial(0);
+
     this.edgeMaterial = new THREE.LineBasicMaterial({
       color: 0x121010,
       transparent: true,
@@ -225,7 +282,17 @@ export class SceneController {
       opacity: 0.75,
     });
 
-    this.applyTheme();
+    this.measureLineMaterial = new THREE.LineBasicMaterial({
+      color: 0x30d158,
+      depthTest: false,
+    });
+
+    this.measureDotMaterial = new THREE.MeshBasicMaterial({
+      color: 0x30d158,
+      depthTest: false,
+    });
+
+    this.applyThemeAndLighting();
     this.rebuildGrid(0.2);
 
     this.renderer.domElement.addEventListener("pointerdown", this.handlePointerDown);
@@ -235,6 +302,46 @@ export class SceneController {
     this.resizeObserver.observe(container);
 
     this.animate();
+  }
+
+  /** Standard 256×256 mm FDM PEI build plate overlay (Bambu X1/P1/A1 standard) */
+  private build256mmBuildPlate() {
+    const size = 0.256; // 256 mm in glTF meters
+    const plateGeo = new THREE.PlaneGeometry(size, size);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: 0x1e1b1a,
+      roughness: 0.85,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+    });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.rotation.x = -Math.PI / 2;
+    plate.receiveShadow = true;
+    this.buildPlateGroup.add(plate);
+
+    // 10mm grid divisions (25.6 => 16 major 16mm or 25.6cm crisp grid)
+    const bedGrid = new THREE.GridHelper(size, 16, 0x4b4440, 0x2c2826);
+    bedGrid.position.y = 0.0002;
+    this.buildPlateGroup.add(bedGrid);
+
+    // Crisp amber perimeter outline
+    const half = size / 2;
+    const borderPts = [
+      new THREE.Vector3(-half, 0.0004, -half),
+      new THREE.Vector3(half, 0.0004, -half),
+      new THREE.Vector3(half, 0.0004, half),
+      new THREE.Vector3(-half, 0.0004, half),
+      new THREE.Vector3(-half, 0.0004, -half),
+    ];
+    const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+    const borderLine = new THREE.Line(
+      borderGeo,
+      new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.8 })
+    );
+    this.buildPlateGroup.add(borderLine);
   }
 
   private handlePointerDown = (e: PointerEvent) => {
@@ -259,6 +366,21 @@ export class SceneController {
     }
 
     const hits = this.raycaster.intersectObjects(targets, false);
+
+    // Point-to-point 3D caliper measurement mode
+    if (this.options.measureMode) {
+      if (hits.length > 0) {
+        const pt = hits[0].point.clone();
+        if (this.measurePoints.length >= 2) {
+          this.measurePoints = [pt];
+        } else {
+          this.measurePoints.push(pt);
+        }
+        this.rebuildMeasureVisuals();
+      }
+      return;
+    }
+
     if (hits.length > 0) {
       const hitMesh = hits[0].object;
       const found = this.parts.find((p) => p.meshes.includes(hitMesh as THREE.Mesh));
@@ -267,6 +389,54 @@ export class SceneController {
       this.onSelectPart?.(null);
     }
   };
+
+  clearMeasurement() {
+    this.measurePoints = [];
+    this.rebuildMeasureVisuals();
+  }
+
+  private rebuildMeasureVisuals() {
+    while (this.measureGroup.children.length > 0) {
+      const child = this.measureGroup.children[0] as THREE.Mesh | THREE.Line;
+      child.geometry?.dispose();
+      this.measureGroup.remove(child);
+    }
+
+    const dotR = Math.max(this.sceneRadius * 0.022, 0.0005);
+    for (const pt of this.measurePoints) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(dotR, 14, 14), this.measureDotMaterial);
+      dot.position.copy(pt);
+      dot.renderOrder = 999;
+      this.measureGroup.add(dot);
+    }
+
+    if (this.measurePoints.length === 2) {
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(this.measurePoints);
+      const line = new THREE.Line(lineGeo, this.measureLineMaterial);
+      line.renderOrder = 998;
+      this.measureGroup.add(line);
+    } else {
+      this.onUpdateMeasure?.(null, this.measurePoints.length);
+    }
+  }
+
+  private emitProjectedMeasure() {
+    if (this.measurePoints.length !== 2 || !this.onUpdateMeasure) return;
+    const [a, b] = this.measurePoints;
+    const mid = a.clone().lerp(b, 0.5).project(this.activeCamera);
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    const measurement = computeCaliperMeasurement(a, b, this.options.unit);
+    this.onUpdateMeasure(
+      {
+        measurement,
+        x: (mid.x * 0.5 + 0.5) * width,
+        y: (-mid.y * 0.5 + 0.5) * height,
+        visible: mid.z >= -1 && mid.z <= 1,
+      },
+      2
+    );
+  }
 
   private rebuildGrid(span: number) {
     if (this.gridHelper) {
@@ -284,20 +454,58 @@ export class SceneController {
     const size = Math.ceil(safeSpan / pow10) * pow10;
     const divisions = 20;
     this.gridHelper = new THREE.GridHelper(size, divisions, major, minor);
-    this.gridHelper.visible = this.options.showGrid;
+    this.gridHelper.visible = this.options.showGrid && !this.options.showBuildPlate;
     this.scene.add(this.gridHelper);
   }
 
-  private applyTheme() {
+  private applyThemeAndLighting() {
     const isDark = this.options.theme === "dark";
+    const lp = this.options.lighting;
+
     this.scene.background = new THREE.Color(isDark ? 0x171515 : 0xeeece6);
-    this.scene.environmentIntensity = isDark ? 0.92 : 1.0;
-    this.hemiLight.intensity = isDark ? 0.62 : 0.8;
-    this.keyLight.intensity = isDark ? 1.55 : 1.4;
     (this.shadowFloor.material as THREE.ShadowMaterial).opacity = isDark ? 0.3 : 0.14;
     this.edgeMaterial.color.setHex(isDark ? 0x090808 : 0x262220);
     this.edgeMaterial.opacity = isDark ? 0.38 : 0.26;
     this.dimLineMaterial.color.setHex(isDark ? 0xf59e0b : 0xc26506);
+
+    if (lp === "warm") {
+      this.keyLight.color.setHex(0xffd9a8);
+      this.keyLight.intensity = 1.75;
+      this.rimLight.color.setHex(0xffb470);
+      this.rimLight.intensity = 0.65;
+      this.hemiLight.color.setHex(0xfff1dc);
+      this.hemiLight.intensity = 0.58;
+      this.scene.environmentIntensity = 0.85;
+      this.renderer.toneMappingExposure = 1.1;
+    } else if (lp === "cool") {
+      this.keyLight.color.setHex(0xe8f3ff);
+      this.keyLight.intensity = 1.5;
+      this.rimLight.color.setHex(0x8bc4ff);
+      this.rimLight.intensity = 0.78;
+      this.hemiLight.color.setHex(0xebf4ff);
+      this.hemiLight.intensity = 0.68;
+      this.scene.environmentIntensity = 0.96;
+      this.renderer.toneMappingExposure = 1.06;
+    } else if (lp === "dramatic") {
+      this.keyLight.color.setHex(0xffffff);
+      this.keyLight.intensity = 2.2;
+      this.rimLight.color.setHex(0xf59e0b);
+      this.rimLight.intensity = 0.95;
+      this.hemiLight.color.setHex(0x3a3533);
+      this.hemiLight.intensity = 0.25;
+      this.scene.environmentIntensity = 0.55;
+      this.renderer.toneMappingExposure = 1.16;
+    } else {
+      // Neutral Studio
+      this.keyLight.color.setHex(0xfff8ef);
+      this.keyLight.intensity = isDark ? 1.55 : 1.4;
+      this.rimLight.color.setHex(0xd8e4f5);
+      this.rimLight.intensity = 0.58;
+      this.hemiLight.color.setHex(0xfffaf2);
+      this.hemiLight.intensity = isDark ? 0.62 : 0.8;
+      this.scene.environmentIntensity = isDark ? 0.92 : 1.0;
+      this.renderer.toneMappingExposure = 1.08;
+    }
 
     const floorY = Number.isFinite(this.sceneBounds.min.y) ? this.sceneBounds.min.y : 0;
     this.rebuildGrid(Math.max(this.sceneRadius * 4.8, 0.04));
@@ -365,7 +573,6 @@ export class SceneController {
         }
       });
 
-      // Attach crisp CAD crease edge overlays (threshold 28 degrees)
       for (const mesh of meshes) {
         const edgeGeo = new THREE.EdgesGeometry(mesh.geometry, 28);
         const line = new THREE.LineSegments(edgeGeo, this.edgeMaterial);
@@ -401,8 +608,8 @@ export class SceneController {
 
     this.sceneBounds = overallBox;
     this.sceneCenter = overallCenter;
-    const sphere = overallBox.getBoundingSphere(new THREE.Sphere());
-    this.sceneRadius = Math.max(sphere.radius, 0.001);
+    this.sceneRadius = overallRadius;
+    this.overhangHandle.setFloorY(floorY);
 
     this.perspCamera.near = Math.max(this.sceneRadius * 0.008, 0.0002);
     this.perspCamera.far = Math.max(this.sceneRadius * 160, 20);
@@ -419,6 +626,12 @@ export class SceneController {
     this.shadowFloor.position.set(
       overallCenter.x,
       floorY - this.sceneRadius * 0.003,
+      overallCenter.z
+    );
+
+    this.buildPlateGroup.position.set(
+      overallCenter.x,
+      floorY - 0.0003,
       overallCenter.z
     );
 
@@ -512,20 +725,16 @@ export class SceneController {
       extStartA: THREE.Vector3,
       extStartB: THREE.Vector3
     ) => {
-      // Main span line
       pts.push(a, b);
-      // End ticks
       pts.push(
         a.clone().addScaledVector(tickDir, -tick),
         a.clone().addScaledVector(tickDir, tick),
         b.clone().addScaledVector(tickDir, -tick),
         b.clone().addScaledVector(tickDir, tick)
       );
-      // Witness extension lines
       pts.push(extStartA, a, extStartB, b);
     };
 
-    // X dimension (front-bottom edge)
     const xA = new THREE.Vector3(min.x, min.y, max.z + pad);
     const xB = new THREE.Vector3(max.x, min.y, max.z + pad);
     addMeasuredLine(
@@ -536,7 +745,6 @@ export class SceneController {
       new THREE.Vector3(max.x, min.y, max.z + tick * 0.4)
     );
 
-    // Sculta Y dimension = Three Z span (right-bottom edge)
     const yA = new THREE.Vector3(max.x + pad, min.y, min.z);
     const yB = new THREE.Vector3(max.x + pad, min.y, max.z);
     addMeasuredLine(
@@ -547,7 +755,6 @@ export class SceneController {
       new THREE.Vector3(max.x + tick * 0.4, min.y, max.z)
     );
 
-    // Sculta Z dimension = Three Y height (right-front vertical edge)
     const zA = new THREE.Vector3(max.x + pad, min.y, max.z + pad);
     const zB = new THREE.Vector3(max.x + pad, max.y, max.z + pad);
     addMeasuredLine(
@@ -597,6 +804,18 @@ export class SceneController {
     this.onUpdateDimensions(labels);
   }
 
+  private emitViewCubeMatrix() {
+    if (!this.onCameraCssMatrix) return;
+    const m = new THREE.Matrix4().extractRotation(this.activeCamera.matrixWorldInverse);
+    const e = m.elements;
+    // Flip Y for CSS 3D coordinate system
+    const css = `matrix3d(${e[0].toFixed(4)},${(-e[1]).toFixed(4)},${e[2].toFixed(4)},0,${(-e[4]).toFixed(4)},${e[5].toFixed(4)},${(-e[6]).toFixed(4)},0,${e[8].toFixed(4)},${(-e[9]).toFixed(4)},${e[10].toFixed(4)},0,0,0,0,1)`;
+    if (css !== this.lastCamSignature) {
+      this.lastCamSignature = css;
+      this.onCameraCssMatrix(css);
+    }
+  }
+
   private clearCurrentModel() {
     this.clearDimensionOverlay();
     for (const p of this.parts) {
@@ -620,19 +839,30 @@ export class SceneController {
 
   updateOptions(partial: Partial<ViewportOptions>) {
     const prevTheme = this.options.theme;
+    const prevLighting = this.options.lighting;
     const prevOrtho = this.options.ortho;
     const prevDims = this.options.showDimensions;
     const prevUnit = this.options.unit;
+    const prevMeasure = this.options.measureMode;
     this.options = { ...this.options, ...partial };
 
-    if (partial.theme && partial.theme !== prevTheme) {
-      this.applyTheme();
+    if (
+      (partial.theme && partial.theme !== prevTheme) ||
+      (partial.lighting && partial.lighting !== prevLighting)
+    ) {
+      this.applyThemeAndLighting();
     }
-    if (partial.showGrid !== undefined && this.gridHelper) {
-      this.gridHelper.visible = this.options.showGrid;
+    if (partial.showGrid !== undefined || partial.showBuildPlate !== undefined) {
+      this.buildPlateGroup.visible = this.options.showBuildPlate;
+      if (this.gridHelper) {
+        this.gridHelper.visible = this.options.showGrid && !this.options.showBuildPlate;
+      }
     }
     if (partial.turntable !== undefined) {
       this.controls.autoRotate = this.options.turntable;
+    }
+    if (partial.measureMode !== undefined && !partial.measureMode && prevMeasure) {
+      this.clearMeasurement();
     }
     if (partial.ortho !== undefined && partial.ortho !== prevOrtho) {
       this.switchProjection(partial.ortho);
@@ -662,6 +892,7 @@ export class SceneController {
       hidden: new Set(state.hidden),
       isolated: state.isolated,
       selected: state.selected,
+      hovered: state.hovered ?? null,
     };
     this.applyPartVisibilityAndSelection();
     if (this.options.showDimensions) {
@@ -718,12 +949,13 @@ export class SceneController {
   }
 
   private applyPartVisibilityAndSelection() {
-    const { hidden, isolated, selected } = this.partState;
+    const { hidden, isolated, selected, hovered } = this.partState;
     for (const p of this.parts) {
       const visible = isolated ? p.name === isolated : !hidden.has(p.name);
       p.object.visible = visible;
 
       const isSelected = selected === p.name;
+      const isHovered = !isSelected && hovered === p.name;
       for (const mesh of p.meshes) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
@@ -731,7 +963,10 @@ export class SceneController {
             const std = m as THREE.MeshStandardMaterial;
             if (isSelected) {
               std.emissive.setHex(0xf59e0b);
-              std.emissiveIntensity = 0.22;
+              std.emissiveIntensity = 0.24;
+            } else if (isHovered) {
+              std.emissive.setHex(0xf59e0b);
+              std.emissiveIntensity = 0.12;
             } else {
               std.emissive.setHex(0x000000);
               std.emissiveIntensity = 0;
@@ -766,6 +1001,7 @@ export class SceneController {
     this.clayMaterial.clippingPlanes = activePlanes;
     this.wireMaterial.clippingPlanes = activePlanes;
     this.xrayMaterial.clippingPlanes = activePlanes;
+    this.overhangHandle.material.clippingPlanes = activePlanes;
     this.edgeMaterial.clippingPlanes = activePlanes;
 
     const edgesVisible = showEdges && shading !== "wireframe";
@@ -781,6 +1017,8 @@ export class SceneController {
           mesh.material = this.wireMaterial;
         } else if (shading === "xray") {
           mesh.material = this.xrayMaterial;
+        } else if (shading === "overhang") {
+          mesh.material = this.overhangHandle.material;
         } else {
           const orig = p.originalMaterials.get(mesh);
           if (orig) {
@@ -873,20 +1111,14 @@ export class SceneController {
       throw new Error("MediaRecorder is not supported in this browser.");
     }
     const stream = this.renderer.domElement.captureStream(60);
-    const mimeCandidates = [
-      "video/webm;codecs=vp9",
-      "video/webm;codecs=vp8",
-      "video/webm",
-    ];
-    const mimeType =
-      mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+    const mimeCandidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
     const recorder = mimeType
       ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 })
       : new MediaRecorder(stream);
 
     const prevAutoRotate = this.controls.autoRotate;
     const prevSpeed = this.controls.autoRotateSpeed;
-    // OrbitControls autoRotateSpeed = 30 corresponds to 2*pi rad per 60fps second; ~7.5 completes 360° in 4s
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = (30 * 1000) / durationMs;
 
@@ -949,6 +1181,15 @@ export class SceneController {
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
     this.emitProjectedDimensions();
+    this.emitProjectedMeasure();
+    this.emitViewCubeMatrix();
+
+    if (++this.frameCounter % 30 === 0 && this.onTelemetry) {
+      this.onTelemetry({
+        calls: this.renderer.info.render.calls,
+        triangles: this.renderer.info.render.triangles,
+      });
+    }
   };
 
   dispose() {
@@ -957,11 +1198,15 @@ export class SceneController {
     this.renderer.domElement.removeEventListener("pointerdown", this.handlePointerDown);
     this.renderer.domElement.removeEventListener("pointerup", this.handlePointerUp);
     this.clearCurrentModel();
+    this.clearMeasurement();
     this.clayMaterial.dispose();
     this.wireMaterial.dispose();
     this.xrayMaterial.dispose();
+    this.overhangHandle.material.dispose();
     this.edgeMaterial.dispose();
     this.dimLineMaterial.dispose();
+    this.measureLineMaterial.dispose();
+    this.measureDotMaterial.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
     this.controls.dispose();

@@ -1,0 +1,10 @@
+{
+  "name": "Sculta Studio — Browser 3D Parametric CAD",
+  "short_name": "sculta/studio",
+  "description": "Zero-install browser-native parametric 3D CAD workbench powered by Sculta pure-Rust WASM.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#141212",
+  "theme_color": "#141212",
+  "categories": ["developer", "design", "productivity"]
+}
