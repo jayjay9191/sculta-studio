@@ -1,0 +1,86 @@
+<div align="center">
+
+# `sculta/studio`
+
+**基于 [Sculta](https://github.com/wrong-nebula/sculta) 纯 Rust WASM 内核的零安装、纯浏览器 3D 参数化 CAD 工作台。**
+
+*致敬 OpenCode 极简工业美学 · ~15ms WebAssembly 布尔建模 · 实时参数滑块 · PBR 影棚视口 · 矢量工程三视图 · BYOK AI 建模副驾*
+
+[English](README.md) · **简体中文**
+
+[![在线试玩](https://img.shields.io/badge/▶%20浏览器零安装在线试玩-sculta%2Fstudio-f59e0b?style=for-the-badge&labelColor=141212)](https://jayjay9191.github.io/sculta-studio/)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0--or--later-141212?style=for-the-badge&labelColor=262323)](LICENSE)
+[![Engine: Sculta 0.5.0 WASM](https://img.shields.io/badge/engine-sculta--3d%200.5.0%20WASM-30d158?style=for-the-badge&labelColor=262323)](https://github.com/wrong-nebula/sculta)
+
+<br/>
+
+<a href="https://jayjay9191.github.io/sculta-studio/">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png">
+    <img src="docs/assets/hero-dark.png" alt="Sculta Studio — 致敬 OpenCode 的浏览器 3D 参数化 CAD 工作台" width="100%" />
+  </picture>
+</a>
+
+</div>
+
+---
+
+## 项目亮点
+
+[wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) 是新一代纯 Rust 无头 3D 建模内核（约 3 MB SIMD128 WASM），毫秒级即可生成严格水密的实体几何。**Sculta Studio** 将这颗引擎完整搬进浏览器，无需任何后端服务器，配合致敬 **OpenCode** 的暖炭黑 / 暖纸白双主题设计语言，打造开箱即用的参数化造物工作台：
+
+| 核心模块 | 体验细节 |
+| :--- | :--- |
+| **实时参数化滑块 + 光标微调** | 自动解析脚本顶部的数值变量与 `# @range(min, max, step) @label(...)` 注释生成精密滑块；拖动时在独立 Web Worker 内通过 `requestAnimationFrame` 合并计算并零拷贝传输 GLB；编辑器内支持 `Alt + ↑/↓` 直接步进微调光标下的数字。 |
+| **专业 CAD 级 3D 视口 + 短片录制** | Three.js ACES 影棚光照、28° **CAD 刀锋折线轮廓**、**实时 3D 包围盒尺寸标尺 (`Dims`)**、多级比例**爆炸视图 (`Explode`)**、**X/Y/Z 实时截面剖切 (`Section`)**、360° 自动旋转展台，以及 **一键录制 4 秒高清旋转短片 (`.webm`)** 方便直接发社交平台。 |
+| **1200×900 工程蓝图与剖切诊断** | 一键从 3D 交互视口切到带尺寸标注与图框的 **矢量 SVG 工程三视图**，或纯 Rust 诊断渲染模式（`Shaded / Section / Wire / Scale`）。 |
+| **工程质检、耗材克重估算与 BOM** | 实时检测水密性 (`WT OK`)、非流形边、欧拉示性数、最小壁厚、孔/凸台尺寸与零件装配干涉 (`Intersecting`)；内置 **PLA / PETG-CF / 树脂 / 6061 铝合金 / 黄铜 / 不锈钢 / 钛合金** 真实克重与材料成本估算，支持一键复制 Markdown 或导出 CSV **BOM 物料表**。 |
+| **7 种工业格式直出 + 本地模型挂载** | 纯前端本地导出 `.glb`、解析 B-Rep `.step`（直进 SolidWorks / Fusion 360）、`.3mf`（直进拓竹 Bambu Studio / PrusaSlicer）、`.stl`、`.obj`、`.svg`、`.png`；支持直接把本地 `.stl / .glb / .obj` 拖入画布供 `load("...")` 布尔运算。 |
+| **材质色卡、版本快照与本地项目** | 内置 8 款调校好的工业 PBR 材质色卡与常用代码片段抽屉、多份本地草稿保存、一键 **Revision Snapshots** 历史回滚、URL Hash 免后端分享链接、以及 `EN / 中文` 一键双语切换。 |
+| **BYOK AI 建模副驾** | 纯前端直连 DeepSeek / OpenAI / OpenRouter / 本地 Ollama（API Key 仅保存在浏览器 `localStorage`），自动注入实时 `sculta spec` 并在生成后执行最多 2 轮 WASM 严格水密自愈校验。 |
+
+---
+
+## 内置 14 套全水密、零干涉参数化作品库
+
+所有内置预设均通过 Vitest 接入真实 `sculta-3d` WASM 内核测试——不仅校验默认参数下的**零装配干涉 (`Intersecting = 0`)**，还对**每一个滑块的最小值与最大值边界**做了全自动极值压测，确保怎么拖都 100% 水密零破面：
+
+| [▶ 行星齿轮传动系](https://jayjay9191.github.io/sculta-studio/?preset=planetary-gears) | [▶ 十字滑块联轴器三件套](https://jayjay9191.github.io/sculta-studio/?preset=oldham-coupling) | [▶ 放射状紫铜芯铝散热器](https://jayjay9191.github.io/sculta-studio/?preset=radial-heatsink) |
+| :---: | :---: | :---: |
+| ![行星齿轮传动系](docs/gallery/planetary-gears-iso.png) | ![十字滑块联轴器](docs/gallery/oldham-coupling-iso.png) | ![放射状散热器](docs/gallery/radial-heatsink-iso.png) |
+| **[▶ 双材质啮合正齿轮组](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears)** | **[▶ 阳极氧化 CNC 仪器机箱](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure)** | **[▶ 建筑扭转雕塑花器](https://jayjay9191.github.io/sculta-studio/?preset=twisted-vase)** |
+| ![啮合正齿轮组](docs/gallery/spur-gears-iso.png) | ![阳极氧化机箱](docs/gallery/anodized-enclosure-iso.png) | ![建筑扭转花器](docs/gallery/twisted-vase-iso.png) |
+
+此外还内置：[五孔工业拉丝法兰](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange)、[钛合金螺旋六角螺栓](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt)、[NEMA-17 步进电机加强支架](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket)、[立体浮雕金属铭牌](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge)、[紫铜方转八角过渡风道](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct)、[指数扩张声学号角](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn)、[陶土手作弧柄马克杯](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug)、[包豪斯极简桌面收纳坞](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer)。
+
+---
+
+## 快速启动
+
+```bash
+git clone https://github.com/jayjay9191/sculta-studio.git
+cd sculta-studio
+npm install
+npm run dev
+```
+
+### 测试与静态打包
+
+```bash
+# 运行单元测试 + 14 套预设零干涉与全滑块极值 WASM 水密压测
+npm test
+
+# 使用 Sculta WASM 批量生成 docs/gallery/ 官方级渲染图
+npm run gallery
+
+# 零告警代码分包静态构建（输出 dist/ 可直接部署 GitHub Pages / Vercel / Cloudflare Pages）
+npm run build
+```
+
+---
+
+## 致谢与开源协议
+
+- 几何内核由 [wrong-nebula/sculta](https://github.com/wrong-nebula/sculta) (`sculta-3d`) 强力驱动。
+- 界面视觉体系致敬 [OpenCode](https://opencode.ai)。
+- 遵循与上游一致的 **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)) 开源协议。

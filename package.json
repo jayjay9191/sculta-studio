@@ -1,0 +1,62 @@
+{
+  "name": "sculta-studio",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Zero-install browser 3D parametric CAD studio powered by Sculta WASM, crafted with OpenCode-inspired minimalist precision.",
+  "homepage": "https://jayjay9191.github.io/sculta-studio/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jayjay9191/sculta-studio.git"
+  },
+  "keywords": [
+    "3d",
+    "cad",
+    "webassembly",
+    "wasm",
+    "sculta",
+    "threejs",
+    "parametric",
+    "3d-printing",
+    "step",
+    "3mf",
+    "opencode"
+  ],
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "sync:wasm": "node scripts/sync-wasm.mjs",
+    "gallery": "node scripts/render-gallery.mjs",
+    "dev": "npm run sync:wasm && vite",
+    "build": "npm run sync:wasm && tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.18.6",
+    "@codemirror/commands": "^6.8.1",
+    "@codemirror/language": "^6.11.0",
+    "@codemirror/lint": "^6.8.5",
+    "@codemirror/search": "^6.5.10",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.36.5",
+    "@lezer/highlight": "^1.2.1",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sculta-3d": "^0.5.0",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/three": "^0.176.0",
+    "@vitejs/plugin-react": "^4.5.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
