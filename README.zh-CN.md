@@ -32,16 +32,16 @@
 | 核心模块 | 体验细节 |
 | :--- | :--- |
 | **实时参数化滑块 + 光标微调** | 自动解析脚本顶部的数值变量与 `# @range(min, max, step) @label(...)` 注释生成精密滑块；拖动时在独立 Web Worker 内通过 `requestAnimationFrame` 合并计算并零拷贝传输 GLB；编辑器内支持 `Alt + ↑/↓` 直接步进微调光标下的数字。 |
-| **专业 CAD 级 3D 视口 + 短片录制** | Three.js ACES 影棚光照、28° **CAD 刀锋折线轮廓**、**实时 3D 包围盒尺寸标尺 (`Dims`)**、多级比例**爆炸视图 (`Explode`)**、**X/Y/Z 实时截面剖切 (`Section`)**、360° 自动旋转展台，以及 **一键录制 4 秒高清旋转短片 (`.webm`)** 方便直接发社交平台。 |
+| **专业 CAD 级 3D 视口与四分屏** | Three.js ACES 影棚光照、4 套 HDR 光照预设、**2×2 同步工程四分屏 (`Q`)**（`TOP / ISO / FRONT / RIGHT`）、交互式 **3D ViewCube**、28° **CAD 刀锋折线轮廓**、**实时 3D 尺寸标尺 (`Dims`)**、点对点卡尺测距、**45° 悬垂热力图 + 256×256mm 打印热床**、多级比例**爆炸视图 (`Explode`)**、带琥珀色导引框的 **X/Y/Z 实时截面剖切**、以及一键录制 4 秒高清旋转短片 (`.webm`)。 |
 | **1200×900 工程蓝图与剖切诊断** | 一键从 3D 交互视口切到带尺寸标注与图框的 **矢量 SVG 工程三视图**，或纯 Rust 诊断渲染模式（`Shaded / Section / Wire / Scale`）。 |
 | **工程质检、耗材克重估算与 BOM** | 实时检测水密性 (`WT OK`)、非流形边、欧拉示性数、最小壁厚、孔/凸台尺寸与零件装配干涉 (`Intersecting`)；内置 **PLA / PETG-CF / 树脂 / 6061 铝合金 / 黄铜 / 不锈钢 / 钛合金** 真实克重与材料成本估算，支持一键复制 Markdown 或导出 CSV **BOM 物料表**。 |
 | **7 种工业格式直出 + 本地模型挂载** | 纯前端本地导出 `.glb`、解析 B-Rep `.step`（直进 SolidWorks / Fusion 360）、`.3mf`（直进拓竹 Bambu Studio / PrusaSlicer）、`.stl`、`.obj`、`.svg`、`.png`；支持直接把本地 `.stl / .glb / .obj` 拖入画布供 `load("...")` 布尔运算。 |
-| **材质色卡、版本快照与本地项目** | 内置 8 款调校好的工业 PBR 材质色卡与常用代码片段抽屉、多份本地草稿保存、一键 **Revision Snapshots** 历史回滚、URL Hash 免后端分享链接、以及 `EN / 中文` 一键双语切换。 |
+| **可视化画廊、双向材质编辑与离线 PWA** | 内置 **20 套缩略图可视化作品画廊弹窗**、**双向同步可视化 PBR 材质编辑器**（调色盘/金属度/粗糙度实时回写 `| mat(...)`）、行级快照 Diff、离线可用 **PWA Service Worker**、URL Hash 免后端分享、以及 `EN / 中文` 一键双语切换。 |
 | **BYOK AI 建模副驾** | 纯前端直连 DeepSeek / OpenAI / OpenRouter / 本地 Ollama（API Key 仅保存在浏览器 `localStorage`），自动注入实时 `sculta spec` 并在生成后执行最多 2 轮 WASM 严格水密自愈校验。 |
 
 ---
 
-## 内置 18 套全水密、零干涉参数化作品库
+## 内置 20 套全水密、零干涉参数化作品库
 
 所有内置预设均通过 Vitest 接入真实 `sculta-3d` WASM 内核测试——不仅校验默认参数下的**零装配干涉 (`Intersecting = 0`)**，还对**每一个滑块的最小值与最大值边界**做了全自动极值压测，确保怎么拖都 100% 水密零破面：
 
@@ -51,7 +51,7 @@
 | **[▶ 十字滑块联轴器三件套](https://jayjay9191.github.io/sculta-studio/?preset=oldham-coupling)** | **[▶ 放射状紫铜芯铝散热器](https://jayjay9191.github.io/sculta-studio/?preset=radial-heatsink)** | **[▶ 建筑扭转雕塑花器](https://jayjay9191.github.io/sculta-studio/?preset=twisted-vase)** |
 | ![十字滑块联轴器](docs/gallery/oldham-coupling-iso.png) | ![放射状散热器](docs/gallery/radial-heatsink-iso.png) | ![建筑扭转花器](docs/gallery/twisted-vase-iso.png) |
 
-此外还内置 12 套工业与创意作品：[双材质啮合正齿轮组](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears)、[阳极氧化 CNC 仪器机箱](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure)、[MX 机械键盘个性键帽](https://jayjay9191.github.io/sculta-studio/?preset=artisan-keycap)、[博朗风多孔音箱面板](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-grille)、[五孔工业拉丝法兰](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange)、[钛合金螺旋六角螺栓](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt)、[NEMA-17 步进电机加强支架](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket)、[立体浮雕金属铭牌](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge)、[紫铜方转八角过渡风道](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct)、[指数扩张声学号角](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn)、[陶土手作弧柄马克杯](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug)、[包豪斯极简桌面收纳坞](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer)。
+此外还内置 14 套工业与创意作品：[偏心凸轮配顶杆机构](https://jayjay9191.github.io/sculta-studio/?preset=cam-follower)、[三轴同心陀螺仪万向环](https://jayjay9191.github.io/sculta-studio/?preset=gyro-gimbal)、[双材质啮合正齿轮组](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears)、[阳极氧化 CNC 仪器机箱](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure)、[MX 机械键盘个性键帽](https://jayjay9191.github.io/sculta-studio/?preset=artisan-keycap)、[博朗风多孔音箱面板](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-grille)、[五孔工业拉丝法兰](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange)、[钛合金螺旋六角螺栓](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt)、[NEMA-17 步进电机加强支架](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket)、[立体浮雕金属铭牌](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge)、[紫铜方转八角过渡风道](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct)、[指数扩张声学号角](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn)、[陶土手作弧柄马克杯](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug)、[包豪斯极简桌面收纳坞](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer)。
 
 ---
 

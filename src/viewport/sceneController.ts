@@ -32,6 +32,7 @@ export interface ViewportOptions {
   clipAxis: ClipAxis;
   clipPosition: number; // 0..1
   ortho: boolean;
+  quadView: boolean;
 }
 
 export interface DimensionLabel2D {
@@ -79,6 +80,9 @@ export class SceneController {
   private scene: THREE.Scene;
   private perspCamera: THREE.PerspectiveCamera;
   private orthoCamera: THREE.OrthographicCamera;
+  private quadTopCam: THREE.OrthographicCamera;
+  private quadFrontCam: THREE.OrthographicCamera;
+  private quadRightCam: THREE.OrthographicCamera;
   private activeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
   private controls: OrbitControls;
   private pmrem: THREE.PMREMGenerator;
@@ -93,6 +97,8 @@ export class SceneController {
   private measurePoints: THREE.Vector3[] = [];
   private gridHelper: THREE.GridHelper | null = null;
   private axesHelper: THREE.AxesHelper;
+  private sectionGuide: THREE.LineLoop | null = null;
+  private sectionGuideMaterial: THREE.LineBasicMaterial;
   private shadowFloor: THREE.Mesh;
   private keyLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
@@ -199,6 +205,10 @@ export class SceneController {
     );
     this.orthoCamera.position.copy(this.perspCamera.position);
 
+    this.quadTopCam = new THREE.OrthographicCamera(-0.1 * aspect, 0.1 * aspect, 0.1, -0.1, -50, 200);
+    this.quadFrontCam = new THREE.OrthographicCamera(-0.1 * aspect, 0.1 * aspect, 0.1, -0.1, -50, 200);
+    this.quadRightCam = new THREE.OrthographicCamera(-0.1 * aspect, 0.1 * aspect, 0.1, -0.1, -50, 200);
+
     this.activeCamera = this.options.ortho ? this.orthoCamera : this.perspCamera;
 
     this.controls = new OrbitControls(this.activeCamera, this.renderer.domElement);
@@ -289,6 +299,13 @@ export class SceneController {
 
     this.measureDotMaterial = new THREE.MeshBasicMaterial({
       color: 0x30d158,
+      depthTest: false,
+    });
+
+    this.sectionGuideMaterial = new THREE.LineBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.85,
       depthTest: false,
     });
 
@@ -985,17 +1002,21 @@ export class SceneController {
       const min = this.sceneBounds.min;
       const max = this.sceneBounds.max;
       const pad = Math.max(this.sceneRadius * 0.05, 0.0005);
+      let val = 0;
       if (clipAxis === "x") {
-        const val = THREE.MathUtils.lerp(min.x - pad, max.x + pad, clipPosition);
+        val = THREE.MathUtils.lerp(min.x - pad, max.x + pad, clipPosition);
         this.clipPlane.set(new THREE.Vector3(-1, 0, 0), val);
       } else if (clipAxis === "y") {
-        const val = THREE.MathUtils.lerp(min.y - pad, max.y + pad, clipPosition);
+        val = THREE.MathUtils.lerp(min.y - pad, max.y + pad, clipPosition);
         this.clipPlane.set(new THREE.Vector3(0, -1, 0), val);
       } else {
-        const val = THREE.MathUtils.lerp(min.z - pad, max.z + pad, clipPosition);
+        val = THREE.MathUtils.lerp(min.z - pad, max.z + pad, clipPosition);
         this.clipPlane.set(new THREE.Vector3(0, 0, -1), val);
       }
       activePlanes = [this.clipPlane];
+      this.updateSectionGuide(clipAxis, val);
+    } else {
+      this.clearSectionGuide();
     }
 
     this.clayMaterial.clippingPlanes = activePlanes;
@@ -1032,6 +1053,50 @@ export class SceneController {
       }
     }
     this.applyPartVisibilityAndSelection();
+  }
+
+  private clearSectionGuide() {
+    if (this.sectionGuide) {
+      this.scene.remove(this.sectionGuide);
+      this.sectionGuide.geometry.dispose();
+      this.sectionGuide = null;
+    }
+  }
+
+  private updateSectionGuide(axis: "x" | "y" | "z", val: number) {
+    this.clearSectionGuide();
+    const min = this.sceneBounds.min;
+    const max = this.sceneBounds.max;
+    const pad = Math.max(this.sceneRadius * 0.18, 0.002);
+
+    let pts: THREE.Vector3[];
+    if (axis === "x") {
+      pts = [
+        new THREE.Vector3(val, min.y - pad, min.z - pad),
+        new THREE.Vector3(val, max.y + pad, min.z - pad),
+        new THREE.Vector3(val, max.y + pad, max.z + pad),
+        new THREE.Vector3(val, min.y - pad, max.z + pad),
+      ];
+    } else if (axis === "y") {
+      pts = [
+        new THREE.Vector3(min.x - pad, val, min.z - pad),
+        new THREE.Vector3(max.x + pad, val, min.z - pad),
+        new THREE.Vector3(max.x + pad, val, max.z + pad),
+        new THREE.Vector3(min.x - pad, val, max.z + pad),
+      ];
+    } else {
+      pts = [
+        new THREE.Vector3(min.x - pad, min.y - pad, val),
+        new THREE.Vector3(max.x + pad, min.y - pad, val),
+        new THREE.Vector3(max.x + pad, max.y + pad, val),
+        new THREE.Vector3(min.x - pad, max.y + pad, val),
+      ];
+    }
+
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    this.sectionGuide = new THREE.LineLoop(geo, this.sectionGuideMaterial);
+    this.sectionGuide.renderOrder = 997;
+    this.scene.add(this.sectionGuide);
   }
 
   private computeFitDistance(): number {
@@ -1179,7 +1244,17 @@ export class SceneController {
     }
 
     this.controls.update();
-    this.renderer.render(this.scene, this.activeCamera);
+
+    if (this.options.quadView) {
+      this.renderQuadView();
+    } else {
+      this.renderer.setScissorTest(false);
+      const w = Math.max(this.container.clientWidth, 1);
+      const h = Math.max(this.container.clientHeight, 1);
+      this.renderer.setViewport(0, 0, w, h);
+      this.renderer.render(this.scene, this.activeCamera);
+    }
+
     this.emitProjectedDimensions();
     this.emitProjectedMeasure();
     this.emitViewCubeMatrix();
@@ -1192,6 +1267,61 @@ export class SceneController {
     }
   };
 
+  private renderQuadView() {
+    const w = Math.max(this.container.clientWidth, 2);
+    const h = Math.max(this.container.clientHeight, 2);
+    const hw = Math.floor(w / 2);
+    const hh = Math.floor(h / 2);
+    const subAspect = Math.max(hw / Math.max(hh, 1), 0.25);
+
+    const halfH = Math.max(this.sceneRadius * 1.42, 0.005);
+    const dist = Math.max(this.sceneRadius * 4, 0.05);
+    const c = this.sceneCenter;
+
+    const setupOrtho = (
+      cam: THREE.OrthographicCamera,
+      offset: THREE.Vector3,
+      up: THREE.Vector3
+    ) => {
+      cam.left = -halfH * subAspect;
+      cam.right = halfH * subAspect;
+      cam.top = halfH;
+      cam.bottom = -halfH;
+      cam.near = -dist * 8;
+      cam.far = dist * 16;
+      cam.up.copy(up);
+      cam.position.copy(c).add(offset);
+      cam.lookAt(c);
+      cam.updateProjectionMatrix();
+    };
+
+    setupOrtho(this.quadTopCam, new THREE.Vector3(0, dist, 0.0001), new THREE.Vector3(0, 0, -1));
+    setupOrtho(this.quadFrontCam, new THREE.Vector3(0, 0, dist), new THREE.Vector3(0, 1, 0));
+    setupOrtho(this.quadRightCam, new THREE.Vector3(dist, 0, 0), new THREE.Vector3(0, 1, 0));
+
+    this.renderer.setScissorTest(true);
+
+    // Top-Left: TOP ORTHO
+    this.renderer.setViewport(0, hh, hw, h - hh);
+    this.renderer.setScissor(0, hh, hw, h - hh);
+    this.renderer.render(this.scene, this.quadTopCam);
+
+    // Top-Right: Interactive ISO/PBR
+    this.renderer.setViewport(hw, hh, w - hw, h - hh);
+    this.renderer.setScissor(hw, hh, w - hw, h - hh);
+    this.renderer.render(this.scene, this.activeCamera);
+
+    // Bottom-Left: FRONT ORTHO
+    this.renderer.setViewport(0, 0, hw, hh);
+    this.renderer.setScissor(0, 0, hw, hh);
+    this.renderer.render(this.scene, this.quadFrontCam);
+
+    // Bottom-Right: RIGHT ORTHO
+    this.renderer.setViewport(hw, 0, w - hw, hh);
+    this.renderer.setScissor(hw, 0, w - hw, hh);
+    this.renderer.render(this.scene, this.quadRightCam);
+  }
+
   dispose() {
     cancelAnimationFrame(this.rafId);
     this.resizeObserver.disconnect();
@@ -1199,6 +1329,7 @@ export class SceneController {
     this.renderer.domElement.removeEventListener("pointerup", this.handlePointerUp);
     this.clearCurrentModel();
     this.clearMeasurement();
+    this.clearSectionGuide();
     this.clayMaterial.dispose();
     this.wireMaterial.dispose();
     this.xrayMaterial.dispose();
@@ -1207,6 +1338,7 @@ export class SceneController {
     this.dimLineMaterial.dispose();
     this.measureLineMaterial.dispose();
     this.measureDotMaterial.dispose();
+    this.sectionGuideMaterial.dispose();
     this.envRT.dispose();
     this.pmrem.dispose();
     this.controls.dispose();

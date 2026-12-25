@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,3 +14,14 @@ if (!existsSync(src)) {
 mkdirSync(dirname(dst), { recursive: true });
 copyFileSync(src, dst);
 console.log(`[sync-wasm] Synced sculta.wasm -> public/sculta.wasm`);
+
+const gallerySrcDir = resolve(root, "docs/gallery");
+const galleryDstDir = resolve(root, "public/gallery");
+if (existsSync(gallerySrcDir)) {
+  mkdirSync(galleryDstDir, { recursive: true });
+  const pngs = readdirSync(gallerySrcDir).filter((f) => f.endsWith("-iso.png"));
+  for (const file of pngs) {
+    copyFileSync(resolve(gallerySrcDir, file), resolve(galleryDstDir, file));
+  }
+  console.log(`[sync-wasm] Synced ${pngs.length} gallery thumbnails -> public/gallery/`);
+}

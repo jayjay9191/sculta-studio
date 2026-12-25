@@ -20,6 +20,7 @@ const SHORTCUT_GROUPS = [
     title: "3D CAD Viewport",
     items: [
       { keys: "1 / 2 / 3 / 4", desc: "Tween camera to Iso / Front / Right / Top" },
+      { keys: "Q", desc: "Toggle 2×2 Synchronized Quad CAD Viewport" },
       { keys: "Left Drag / Right Drag", desc: "Orbit camera / Pan target" },
       { keys: "Click Mesh", desc: "Select part & jump to its definition in editor" },
       { keys: "Drop .STL / .GLB / .OBJ", desc: "Mount local mesh in WASM for load()" },

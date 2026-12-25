@@ -34,17 +34,17 @@
 | Module | What You Get |
 | :--- | :--- |
 | **Live Parametric Sliders & Motion** | Top-level scalar variables (`# @range(min, max, step) @label(...)`) become tactile sliders with **per-parameter `▶` live animation** (watch gears mesh and drive in real time!) + `Alt + ↑/↓` in-editor numeric nudging + WASM eval sparkline telemetry. |
-| **CAD-Grade 3D PBR Viewport** | Three.js ACES Filmic studio lighting with **4 HDR lighting rigs**, **interactive 3D ViewCube**, **point-to-point 3D caliper measurement (`Δd / ΔX / ΔY / ΔZ`)**, **FDM 45° Overhang Heatmap shader**, **256×256mm PEI Build Plate**, 28° **CAD Crease Edges**, live 3D bounding-box `Dims`, proportional **Exploded Assembly**, X/Y/Z **Section Cut**, and **1-Click 4s WebM 360° Video Recorder**. |
+| **CAD-Grade 3D PBR Viewport & Quad View** | Three.js ACES Filmic studio lighting with **4 HDR lighting rigs**, **2×2 Synchronized Quad CAD Viewport (`Q`)** (`TOP / ISO / FRONT / RIGHT` via WebGL scissor), **interactive 3D ViewCube**, **point-to-point 3D caliper measurement (`Δd / ΔX / ΔY / ΔZ`)**, **FDM 45° Overhang Heatmap shader**, **256×256mm PEI Build Plate**, 28° **CAD Crease Edges**, live 3D `Dims`, proportional **Exploded Assembly**, X/Y/Z **Section Cut with visual plane guide**, and **1-Click 4s WebM 360° Video Recorder**. |
 | **Engineering Blueprints & Diagnostics** | Instant switch from interactive 3D to Sculta's 1200×900 dimensioned orthographic **Vector SVG Blueprint** or pure-Rust diagnostic renders (`Shaded`, `Section`, `Wire`, `Scale`). |
 | **DFM Audit, Mass Estimator & BOM** | Live watertight & non-manifold telemetry, Euler characteristic & genus, wall thickness (`min / median`), bore/boss detection, assembly contact graph (`FlushContact` vs `Intersecting`), **FDM / SLA / CNC Mass & Cost Estimator** (PLA, PETG-CF, Resin, 6061 Aluminum, C360 Brass, 304 Steel, Grade-5 Titanium), and Markdown/CSV **BOM export**. |
-| **Editor, Code↔3D Sync & Snapshot Diff** | CodeMirror 6 with `Sculta-Pipe` highlighting, **click-mesh-to-jump-to-code**, one-click **Apply Sculta Auto-Fix** (`; fix:`), **PBR Material Swatches**, local `.sculta` open/save (`⌘S`), and **Revision Snapshots with line-level Diff**. |
+| **Editor, Visual Material Studio & Diff** | CodeMirror 6 with `Sculta-Pipe` highlighting, **click-mesh-to-jump-to-code**, **bi-directional Visual PBR Material Inspector** (live color/metallic/roughness sliders sync back to `| mat(...)` source), one-click **Apply Sculta Auto-Fix** (`; fix:`), local `.sculta` open/save (`⌘S`), and **Revision Snapshots with line-level Diff**. |
 | **7 Industrial Formats + Asset Drop** | Export `.glb`, analytic B-Rep `.step` (Fusion 360 / SolidWorks), `.3mf` (Bambu / PrusaSlicer), `.stl`, `.obj`, `.svg`, and `.png` 100% locally. Drag-and-drop `.stl` / `.glb` / `.obj` onto the viewport for `load("file.stl")` booleans. |
 | **Streaming BYOK AI CAD Copilot** | SSE streaming chat with OpenAI, DeepSeek, OpenRouter, local Ollama, or custom endpoints (keys stay strictly in `localStorage`). Injects live `sculta spec`, validates watertightness in WASM, and auto-repairs failures up to 2 passes. |
-| **PWA, Bilingual & Shareable** | Installable offline-ready PWA, instant `EN / 中文` UI toggle, `⌘K` Command Palette, `?` Shortcuts sheet, `?preset=<id>` deep links, and stateless URL-hash model sharing. |
+| **Offline PWA, Visual Gallery & Share** | Installable offline-ready **PWA Service Worker** (`sw.js`), **Visual 20-Preset Gallery Modal** with rendered thumbnails, instant `EN / 中文` UI toggle, `⌘K` Command Palette, `?` Shortcuts sheet, `?preset=<id>` deep links, and stateless URL-hash model sharing. |
 
 ---
 
-## Parametric Gallery (18 Fuzz-Tested Assemblies)
+## Parametric Gallery (20 Fuzz-Tested Assemblies)
 
 Every built-in preset is verified in Vitest against the real `sculta-3d` WASM kernel with `strict: true` — checking **zero assembly collisions (`Intersecting = 0`)** and pushing **every single parametric slider to its `min` and `max` extremes** to guarantee 100% watertight manifold geometry.
 
@@ -54,7 +54,7 @@ Every built-in preset is verified in Vitest against the real `sculta-3d` WASM ke
 | **[▶ Oldham Shaft Coupling](https://jayjay9191.github.io/sculta-studio/?preset=oldham-coupling)** | **[▶ Radial Copper-Core Heatsink](https://jayjay9191.github.io/sculta-studio/?preset=radial-heatsink)** | **[▶ Twisted Sculptural Vessel](https://jayjay9191.github.io/sculta-studio/?preset=twisted-vase)** |
 | ![Oldham Coupling](docs/gallery/oldham-coupling-iso.png) | ![Radial Heatsink](docs/gallery/radial-heatsink-iso.png) | ![Twisted Vessel](docs/gallery/twisted-vase-iso.png) |
 
-Plus 12 more built-in assemblies: [Meshing Spur Gears](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears), [Anodized CNC Enclosure](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure), [MX Mechanical Keycap](https://jayjay9191.github.io/sculta-studio/?preset=artisan-keycap), [Braun Speaker Grille](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-grille), [5-Hole Mounting Flange](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange), [Titanium Helical Bolt](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt), [NEMA-17 Stepper Bracket](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket), [Embossed CNC Nameplate](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge), [Copper Loft Duct](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct), [Exponential Acoustic Horn](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn), [Terracotta Studio Mug](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug), and [Bauhaus Desk Organizer](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer).
+Plus 14 more built-in assemblies: [Eccentric Cam & Follower](https://jayjay9191.github.io/sculta-studio/?preset=cam-follower), [3-Axis Gyroscope Gimbal](https://jayjay9191.github.io/sculta-studio/?preset=gyro-gimbal), [Meshing Spur Gears](https://jayjay9191.github.io/sculta-studio/?preset=spur-gears), [Anodized CNC Enclosure](https://jayjay9191.github.io/sculta-studio/?preset=anodized-enclosure), [MX Mechanical Keycap](https://jayjay9191.github.io/sculta-studio/?preset=artisan-keycap), [Braun Speaker Grille](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-grille), [5-Hole Mounting Flange](https://jayjay9191.github.io/sculta-studio/?preset=steel-flange), [Titanium Helical Bolt](https://jayjay9191.github.io/sculta-studio/?preset=titanium-bolt), [NEMA-17 Stepper Bracket](https://jayjay9191.github.io/sculta-studio/?preset=stepper-bracket), [Embossed CNC Nameplate](https://jayjay9191.github.io/sculta-studio/?preset=embossed-badge), [Copper Loft Duct](https://jayjay9191.github.io/sculta-studio/?preset=copper-duct), [Exponential Acoustic Horn](https://jayjay9191.github.io/sculta-studio/?preset=acoustic-horn), [Terracotta Studio Mug](https://jayjay9191.github.io/sculta-studio/?preset=terracotta-mug), and [Bauhaus Desk Organizer](https://jayjay9191.github.io/sculta-studio/?preset=bauhaus-organizer).
 
 ---
 
@@ -114,6 +114,7 @@ npm run build
 | `Ctrl/Cmd + Enter` | Evaluate script immediately |
 | `Alt + ↑ / ↓` | Increment / decrement numeric literal under editor cursor |
 | `1` / `2` / `3` / `4` | Tween camera to Iso / Front / Right / Top view |
+| `Q` | Toggle 2×2 Synchronized Quad CAD Viewport |
 
 ---
 

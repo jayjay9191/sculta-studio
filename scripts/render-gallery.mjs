@@ -7,20 +7,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = resolve(root, "docs/gallery");
 mkdirSync(outDir, { recursive: true });
 
-// Extract code blocks from src/presets/gallery.ts cleanly
+// Extract all preset code blocks from src/presets/gallery.ts cleanly
 const galleryTs = readFileSync(resolve(root, "src/presets/gallery.ts"), "utf8");
 const entryRegex = /id:\s*"([^"]+)"[\s\S]*?code:\s*`([\s\S]*?)`,\s*\}/g;
 
-const showcaseIds = new Set([
-  "turbo-impeller",
-  "planetary-gears",
-  "oldham-coupling",
-  "geneva-drive",
-  "radial-heatsink",
-  "twisted-vase",
-  "spur-gears",
-  "anodized-enclosure",
-]);
+const blueprintIds = new Set(["planetary-gears", "radial-heatsink"]);
 
 const engine = await loadSculta();
 let count = 0;
@@ -28,7 +19,6 @@ let count = 0;
 let match;
 while ((match = entryRegex.exec(galleryTs)) !== null) {
   const [, id, code] = match;
-  if (!showcaseIds.has(id)) continue;
 
   const session = engine.createSession();
   try {
@@ -39,12 +29,12 @@ while ((match = entryRegex.exec(galleryTs)) !== null) {
       scene: true,
       view: "iso",
       mode: "shaded",
-      size: 640,
+      size: 480,
       labels: false,
     });
     writeFileSync(resolve(outDir, `${id}-iso.png`), isoPng);
 
-    if (id === "planetary-gears" || id === "radial-heatsink") {
+    if (blueprintIds.has(id)) {
       const svg = session.exportSceneSvg();
       writeFileSync(resolve(outDir, `${id}-blueprint.svg`), svg, "utf8");
     }

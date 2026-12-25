@@ -35,11 +35,13 @@ interface ThreeViewportProps {
   resetCameraNonce: number;
   theme: "dark" | "light";
   unit: string;
+  quadView: boolean;
   isEvaluating: boolean;
   isStale: boolean;
   partState: ScenePartState;
   focusPartRequest: { name: string; nonce: number } | null;
   cameraPresetRequest: { preset: CameraPreset; nonce: number } | null;
+  onToggleQuadView: () => void;
   onSelectPart: (name: string | null) => void;
   onPartsDiscovered: (names: string[]) => void;
   onUploadAsset: (file: File) => void;
@@ -73,11 +75,13 @@ export function ThreeViewport({
   resetCameraNonce,
   theme,
   unit,
+  quadView,
   isEvaluating,
   isStale,
   partState,
   focusPartRequest,
   cameraPresetRequest,
+  onToggleQuadView,
   onSelectPart,
   onPartsDiscovered,
   onUploadAsset,
@@ -134,6 +138,7 @@ export function ThreeViewport({
         clipAxis,
         clipPosition,
         ortho,
+        quadView,
       },
       {
         onSelectPart: (name) => onSelectPartRef.current(name),
@@ -174,6 +179,7 @@ export function ThreeViewport({
       clipAxis,
       clipPosition,
       ortho,
+      quadView,
     });
     if (!showDimensions) {
       setDimLabels([]);
@@ -193,6 +199,7 @@ export function ThreeViewport({
     clipAxis,
     clipPosition,
     ortho,
+    quadView,
   ]);
 
   useEffect(() => {
@@ -286,8 +293,62 @@ export function ThreeViewport({
         style={{ opacity: isStale ? 0.55 : 1 }}
       />
 
+      {/* 2x2 Synchronized Quad CAD Crosshair & Labels */}
+      {quadView && (
+        <div className="absolute inset-0 pointer-events-none z-10">
+          <div
+            className="absolute left-1/2 top-0 bottom-0 w-px"
+            style={{ background: "var(--border-strong)" }}
+          />
+          <div
+            className="absolute top-1/2 left-0 right-0 h-px"
+            style={{ background: "var(--border-strong)" }}
+          />
+          <span
+            className="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border"
+            style={{
+              background: "var(--bg-surface)",
+              borderColor: "var(--border-hairline)",
+              color: "var(--text-muted)",
+            }}
+          >
+            TOP · ORTHO
+          </span>
+          <span
+            className="absolute bottom-[calc(50%+10px)] left-[calc(50%+10px)] px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border"
+            style={{
+              background: "var(--bg-surface)",
+              borderColor: "var(--accent-amber)",
+              color: "var(--accent-amber)",
+            }}
+          >
+            ISO · INTERACTIVE
+          </span>
+          <span
+            className="absolute top-[calc(50%+10px)] left-2.5 px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border"
+            style={{
+              background: "var(--bg-surface)",
+              borderColor: "var(--border-hairline)",
+              color: "var(--text-muted)",
+            }}
+          >
+            FRONT · ORTHO
+          </span>
+          <span
+            className="absolute top-[calc(50%+10px)] left-[calc(50%+10px)] px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider border"
+            style={{
+              background: "var(--bg-surface)",
+              borderColor: "var(--border-hairline)",
+              color: "var(--text-muted)",
+            }}
+          >
+            RIGHT · ORTHO
+          </span>
+        </div>
+      )}
+
       {/* Live 3D Bounding-Box Dimension Labels */}
-      {showDimensions &&
+      {showDimensions && !quadView &&
         dimLabels.map((lbl) =>
           lbl.visible ? (
             <div
@@ -503,6 +564,19 @@ export function ThreeViewport({
               {p.label}
             </button>
           ))}
+          <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
+          <button
+            type="button"
+            onClick={onToggleQuadView}
+            title="Toggle 2×2 Synchronized Quad CAD Viewport (Q)"
+            className="px-2 py-1 text-[10px] tracking-wider transition-colors cursor-pointer"
+            style={{
+              color: quadView ? "var(--accent-amber)" : "var(--text-secondary)",
+              background: quadView ? "var(--accent-amber-soft)" : "transparent",
+            }}
+          >
+            QUAD
+          </button>
           <div className="w-px h-3.5" style={{ background: "var(--border-hairline)" }} />
           <button
             type="button"

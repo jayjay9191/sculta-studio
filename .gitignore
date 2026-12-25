@@ -1,6 +1,7 @@
 node_modules
 dist
 public/sculta.wasm
+public/gallery
 .DS_Store
 *.log
 .vite

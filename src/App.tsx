@@ -13,6 +13,7 @@ import {
 import type { ScultaFeaturesResult, ScultaInvariants, ScultaLintReport } from "sculta-3d";
 import { getScultaClient } from "./engine/client";
 import { extractParams, updateParamInCode } from "./engine/params";
+import { updatePartMaterialInCode } from "./engine/materials";
 import type { LintProfile } from "./engine/protocol";
 import { MODEL_PRESETS, type ModelPreset } from "./presets/gallery";
 import { ScultaEditor } from "./editor/ScultaEditor";
@@ -30,6 +31,7 @@ import { StatusBar } from "./ui/StatusBar";
 import { CommandPalette, type PaletteCommand } from "./ui/CommandPalette";
 import { ExportModal } from "./ui/ExportModal";
 import { ShortcutsModal } from "./ui/ShortcutsModal";
+import { GalleryModal } from "./ui/GalleryModal";
 import { decodeShareHash, encodeShareHash } from "./utils/share";
 import { loadLocale, saveLocale, UI_STRINGS, type Locale } from "./i18n/locale";
 import {
@@ -127,6 +129,8 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [quadView, setQuadView] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
   const [queuedAiPrompt, setQueuedAiPrompt] = useState<{ text: string; nonce: number } | null>(
     null
@@ -484,11 +488,17 @@ export default function App() {
           target.tagName === "SELECT" ||
           target.isContentEditable ||
           target.closest(".cm-editor") !== null);
-      if (inEditable || paletteOpen || exportOpen) return;
+      if (inEditable || paletteOpen || exportOpen || galleryOpen) return;
 
       if (e.key === "?") {
         e.preventDefault();
         setShortcutsOpen((s) => !s);
+        return;
+      }
+
+      if (e.key.toLowerCase() === "q" && viewMode === "viewport") {
+        e.preventDefault();
+        setQuadView((q) => !q);
         return;
       }
 
@@ -505,7 +515,7 @@ export default function App() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [paletteOpen, exportOpen, viewMode, handleSaveLocalFile]);
+  }, [paletteOpen, exportOpen, galleryOpen, viewMode, handleSaveLocalFile]);
 
   useEffect(() => {
     if (!draggingSplit) return;
@@ -543,6 +553,22 @@ export default function App() {
         group: "Workspace",
         label: "Save Revision Snapshot",
         run: () => handleCreateSnapshot(),
+      },
+      {
+        id: "open-gallery",
+        group: "Gallery",
+        label: `Browse Visual Preset Gallery (${MODEL_PRESETS.length} Models)`,
+        run: () => setGalleryOpen(true),
+      },
+      {
+        id: "toggle-quad-view",
+        group: "View",
+        label: "Toggle 2×2 Synchronized Quad CAD Viewport",
+        hint: "Q",
+        run: () => {
+          setViewMode("viewport");
+          setQuadView((q) => !q);
+        },
       },
       {
         id: "open-shortcuts",
@@ -666,6 +692,7 @@ export default function App() {
         onToggleRight={() => setRightOpen((o) => !o)}
         onOpenExport={() => setExportOpen(true)}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenGallery={() => setGalleryOpen(true)}
         onShareUrl={handleShareUrl}
       />
 
@@ -857,11 +884,13 @@ export default function App() {
               resetCameraNonce={resetCameraNonce}
               theme={theme}
               unit={unit}
+              quadView={quadView}
               isEvaluating={isEvaluating}
               isStale={evalError !== null}
               partState={partState}
               focusPartRequest={focusPartRequest}
               cameraPresetRequest={cameraPresetRequest}
+              onToggleQuadView={() => setQuadView((q) => !q)}
               onSelectPart={handleSelectPart}
               onPartsDiscovered={handlePartsDiscovered}
               onUploadAsset={handleUploadAsset}
@@ -929,6 +958,7 @@ export default function App() {
               {rightTab === "parts" && (
                 <PartsTree
                   parts={parts}
+                  code={code}
                   unit={unit}
                   partState={partState}
                   uploadedAssets={uploadedAssets}
@@ -937,6 +967,12 @@ export default function App() {
                   onToggleHide={handleToggleHide}
                   onToggleIsolate={handleToggleIsolate}
                   onFocusPart={(name) => setFocusPartRequest({ name, nonce: Date.now() })}
+                  onUpdatePartMaterial={(partName, patch) => {
+                    const updated = updatePartMaterialInCode(latestCodeRef.current, partName, patch);
+                    setCode(updated);
+                    latestCodeRef.current = updated;
+                    scheduleDebouncedEval(updated);
+                  }}
                   onUploadAsset={handleUploadAsset}
                   onRemoveAsset={handleRemoveAsset}
                 />
@@ -989,6 +1025,14 @@ export default function App() {
       />
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      <GalleryModal
+        open={galleryOpen}
+        activePresetId={presetId}
+        locale={locale}
+        onSelectPreset={handleSelectPreset}
+        onClose={() => setGalleryOpen(false)}
+      />
 
       <ExportModal
         open={exportOpen}

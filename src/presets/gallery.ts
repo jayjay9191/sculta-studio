@@ -726,4 +726,82 @@ base_plate = box(cd + r_wheel * 2.1, r_wheel * 2.2, 3.6, z0=-h * 0.75 - 4.0)
   | mat("anodized_base", color=(0.16, 0.17, 0.19), metallic=0.75, roughness=0.38)
 `,
   },
+  {
+    id: "cam-follower",
+    name: "Eccentric Cam & Follower",
+    nameZh: "偏心凸轮配顶杆机构",
+    category: "Mechanical",
+    unit: "mm",
+    tagline: "Animated eccentric steel cam driving a reciprocating brass tappet follower",
+    taglineZh: "可实时动画驱动的偏心钢制凸轮、黄铜往复顶杆与阳极黑导向座",
+    code: `# Eccentric Cam & Reciprocating Brass Follower (Press ▶ on Cam Angle!)
+units("mm")
+
+cam_r = 22.0     # @range(16, 30, 1)     @label(Cam Radius)
+ecc = 6.5        # @range(3.0, 10.0, 0.5) @label(Eccentricity)
+thick = 10.0     # @range(6, 16, 1)      @label(Cam Thickness)
+cam_deg = 0.0    # @range(0, 360, 10)    @label(Cam Angle °)
+
+lift = ecc * cos(rad(cam_deg))
+follower_z = cam_r + lift + 0.45
+
+cam = cyl(cam_r, thick, segs=48, axis=y)
+  | move(0, 0, ecc)
+  | rot(0, -cam_deg, 0)
+  | cut(cyl(4.5, thick + 6, segs=28, axis=y))
+  | mat("hardened_cam", color=(0.68, 0.72, 0.78), metallic=0.92, roughness=0.20)
+
+cam_shaft = cyl(4.2, thick + 14, segs=28, axis=y)
+  | mat("oxide_shaft", color=(0.18, 0.20, 0.23), metallic=0.84, roughness=0.36)
+
+follower = cyl(9.5, 4.0, segs=36, z0=follower_z)
+  | add(cyl(4.2, 26.0, segs=28, z0=follower_z + 3.6))
+  | mat("brass_tappet", color=(0.85, 0.68, 0.30), metallic=0.88, roughness=0.25)
+
+guide = box(24.0, 18.0, 14.0, z0=cam_r + ecc + 7.5)
+  | bevel(vertical, 3.0, segs=3)
+  | cut(cyl(4.7, 20.0, segs=28, z0=cam_r + ecc + 5.0))
+  | mat("anodized_guide", color=(0.20, 0.22, 0.26), metallic=0.76, roughness=0.34)
+`,
+  },
+  {
+    id: "gyro-gimbal",
+    name: "3-Axis Gyroscope Gimbal",
+    nameZh: "三轴同心陀螺仪万向环",
+    category: "Industrial",
+    unit: "mm",
+    tagline: "Concentric print-in-place gimbal rings with orthogonal trunnions & copper core",
+    taglineZh: "3D 打印经典三轴同心嵌套万向环（拉丝钢/黄铜/青灰）配实心紫铜陀螺球芯",
+    code: `# Concentric 3-Axis Gyroscope Gimbal Assembly
+units("mm")
+
+outer_r = 42.0   # @range(32, 56, 2)     @label(Outer Radius)
+ring_w = 4.2     # @range(3.0, 6.0, 0.2) @label(Ring Width)
+gap = 2.2        # @range(1.2, 4.0, 0.2) @label(Clearance Gap)
+h = 10.0         # @range(6, 16, 1)      @label(Ring Height)
+tilt_mid = 18.0  # @range(-45, 45, 3)    @label(Mid Ring Tilt °)
+
+r1_out = outer_r
+r1_in = r1_out - ring_w
+r2_out = r1_in - gap
+r2_in = r2_out - ring_w
+r3_out = r2_in - gap
+r3_in = r3_out - ring_w
+core_r = max(6.0, r3_in - gap - 1.5)
+
+outer_ring = pipe(r1_out, r1_in, h)
+  | mat("steel_outer", color=(0.68, 0.72, 0.78), metallic=0.92, roughness=0.22)
+
+middle_ring = pipe(r2_out, r2_in, h)
+  | rot(tilt_mid, 0, 0)
+  | mat("brass_middle", color=(0.85, 0.68, 0.30), metallic=0.88, roughness=0.25)
+
+inner_ring = pipe(r3_out, r3_in, h)
+  | rot(tilt_mid, -tilt_mid * 0.8, 0)
+  | mat("slate_inner", color=(0.24, 0.36, 0.40), metallic=0.80, roughness=0.30)
+
+gyro_core = sphere(core_r, segs=36)
+  | mat("copper_core", color=(0.84, 0.48, 0.30), metallic=0.92, roughness=0.20)
+`,
+  },
 ];

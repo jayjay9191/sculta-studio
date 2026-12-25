@@ -4,9 +4,9 @@ import { MODEL_PRESETS } from "../src/presets/gallery";
 import { extractParams, updateParamInCode } from "../src/engine/params";
 
 describe("real Sculta WASM preset & extreme slider boundary verification", () => {
-  it("evaluates all 18 gallery presets cleanly with strict=true, watertight geometry, and GLB/SVG/STEP exports", async () => {
+  it("evaluates all 20 gallery presets cleanly with strict=true, watertight geometry, and GLB/SVG/STEP exports", async () => {
     const engine = await loadSculta();
-    expect(MODEL_PRESETS.length).toBeGreaterThanOrEqual(18);
+    expect(MODEL_PRESETS.length).toBeGreaterThanOrEqual(20);
 
     for (const preset of MODEL_PRESETS) {
       const params = extractParams(preset.code);

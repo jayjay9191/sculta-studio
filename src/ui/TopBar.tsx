@@ -6,6 +6,7 @@ import {
   Command,
   Download,
   Github,
+  LayoutGrid,
   Moon,
   PanelRightClose,
   PanelRightOpen,
@@ -45,6 +46,7 @@ interface TopBarProps {
   onToggleRight: () => void;
   onOpenExport: () => void;
   onOpenPalette: () => void;
+  onOpenGallery: () => void;
   onShareUrl: () => void;
 }
 
@@ -77,6 +79,7 @@ export function TopBar({
   onToggleRight,
   onOpenExport,
   onOpenPalette,
+  onOpenGallery,
   onShareUrl,
 }: TopBarProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
@@ -180,6 +183,27 @@ export function TopBar({
                   borderColor: "var(--border-hairline)",
                 }}
               >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPresetMenuOpen(false);
+                    onOpenGallery();
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded border text-[10.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer hover:border-[var(--accent-amber)] transition-colors"
+                  style={{
+                    background: "var(--accent-amber-soft)",
+                    borderColor: "var(--border-strong)",
+                    color: "var(--accent-amber)",
+                  }}
+                >
+                  <LayoutGrid size={12} />
+                  <span>
+                    {locale === "zh"
+                      ? `浏览可视化作品画廊 (${MODEL_PRESETS.length})`
+                      : `Browse Visual Gallery (${MODEL_PRESETS.length})`}
+                  </span>
+                </button>
+
                 <div className="flex items-center gap-1.5">
                   <div
                     className="flex-1 flex items-center gap-1.5 px-2 py-1 rounded border"
