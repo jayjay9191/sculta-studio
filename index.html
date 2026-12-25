@@ -4,12 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>sculta/studio — Zero-Install Browser 3D CAD Workbench</title>
+    <meta
+      name="description"
+      content="Zero-install browser parametric 3D CAD studio powered by 3MB pure-Rust Sculta WASM. Live sliders, 2x2 Quad viewport, 45° overhang heatmap, STEP/3MF/SVG export & OpenCode UI."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="sculta/studio — Zero-Install Browser 3D CAD Workbench" />
+    <meta
+      property="og:description"
+      content="Drag sliders to deform watertight 3D gears, threads & enclosures in ~15ms pure-Rust WebAssembly. Native .STEP, .3MF, .STL, .GLB & 1200×900 SVG blueprints."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/jayjay9191/sculta-studio/main/docs/assets/hero-dark.png"
+    />
+    <meta property="og:url" content="https://jayjay9191.github.io/sculta-studio/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="sculta/studio — Zero-Install Browser 3D CAD Workbench" />
+    <meta
+      name="twitter:description"
+      content="Minimalist OpenCode-styled browser 3D parametric CAD studio powered by Sculta Rust WASM. 100% client-side & offline-ready."
+    />
+    <meta
+      name="twitter:image"
+      content="https://raw.githubusercontent.com/jayjay9191/sculta-studio/main/docs/assets/hero-dark.png"
+    />
     <link rel="manifest" href="./manifest.json" />
     <meta name="theme-color" content="#141212" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23141212'/%3E%3Cpath d='M16 5L26 10.75V21.25L16 27L6 21.25V10.75L16 5Z' fill='none' stroke='%23fdfcfc' stroke-width='2'/%3E%3Cpath d='M16 16L26 10.75M16 16L6 10.75M16 16V27' stroke='%23f59e0b' stroke-width='1.8'/%3E%3C/svg%3E" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23141212'/%3E%3Cpath d='M16 5L26 10.75V21.25L16 27L6 21.25V10.75L16 5Z' fill='none' stroke='%23fdfcfc' stroke-width='2'/%3E%3Cpath d='M16 16L26 10.75M16 16L6 10.75M16 16V27' stroke='%23f59e0b' stroke-width='1.8'/%3E%3C/svg%3E"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>

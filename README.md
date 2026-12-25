@@ -40,7 +40,7 @@
 | **Editor, Visual Material Studio & Diff** | CodeMirror 6 with `Sculta-Pipe` highlighting, **click-mesh-to-jump-to-code**, **bi-directional Visual PBR Material Inspector** (live color/metallic/roughness sliders sync back to `| mat(...)` source), one-click **Apply Sculta Auto-Fix** (`; fix:`), local `.sculta` open/save (`⌘S`), and **Revision Snapshots with line-level Diff**. |
 | **7 Industrial Formats + Asset Drop** | Export `.glb`, analytic B-Rep `.step` (Fusion 360 / SolidWorks), `.3mf` (Bambu / PrusaSlicer), `.stl`, `.obj`, `.svg`, and `.png` 100% locally. Drag-and-drop `.stl` / `.glb` / `.obj` onto the viewport for `load("file.stl")` booleans. |
 | **Streaming BYOK AI CAD Copilot** | SSE streaming chat with OpenAI, DeepSeek, OpenRouter, local Ollama, or custom endpoints (keys stay strictly in `localStorage`). Injects live `sculta spec`, validates watertightness in WASM, and auto-repairs failures up to 2 passes. |
-| **Offline PWA, Visual Gallery & Share** | Installable offline-ready **PWA Service Worker** (`sw.js`), **Visual 20-Preset Gallery Modal** with rendered thumbnails, instant `EN / 中文` UI toggle, `⌘K` Command Palette, `?` Shortcuts sheet, `?preset=<id>` deep links, and stateless URL-hash model sharing. |
+| **Offline PWA, Visual Gallery & Embeddable 3D Widget** | Installable offline-ready **PWA Service Worker** (`sw.js`), **Visual 20-Preset Gallery Modal** with rendered thumbnails, **`?embed=1` Interactive 3D `<iframe>` Widget** (with collapsible parameter drawer & `Edit in sculta/studio` link + README Badge generator), **OpenSCAD → Sculta-Pipe Instant Converter**, **1600×1000 Swiss-Industrial Poster Card PNG Export**, instant `EN / 中文` UI toggle, `⌘K` Command Palette, `?` Shortcuts sheet, and stateless URL-hash model sharing. |
 
 ---
 
@@ -94,7 +94,7 @@ npm run dev
 ### Verification & Static Build
 
 ```bash
-# Run unit tests + 14-preset collision & extreme slider boundary WASM tests
+# Run unit tests + 20-preset collision, OpenSCAD converter & extreme slider boundary WASM tests
 npm test
 
 # Re-generate docs/gallery/ studio renders via Sculta WASM

@@ -5,6 +5,7 @@ import {
   Crosshair,
   Flame,
   Grid3X3,
+  ImageDown,
   Layers,
   Maximize2,
   Orbit,
@@ -17,6 +18,9 @@ import {
   Video,
   X,
 } from "lucide-react";
+import type { ScultaInvariants } from "sculta-3d";
+import type { ParametricField } from "../engine/params";
+import { renderStudioPosterPng } from "./posterExport";
 import {
   SceneController,
   type CameraPreset,
@@ -39,6 +43,10 @@ interface ThreeViewportProps {
   isEvaluating: boolean;
   isStale: boolean;
   partState: ScenePartState;
+  modelTitle?: string;
+  elapsedMs?: number | null;
+  parts?: Record<string, ScultaInvariants>;
+  params?: ParametricField[];
   focusPartRequest: { name: string; nonce: number } | null;
   cameraPresetRequest: { preset: CameraPreset; nonce: number } | null;
   onToggleQuadView: () => void;
@@ -79,6 +87,10 @@ export function ThreeViewport({
   isEvaluating,
   isStale,
   partState,
+  modelTitle = "Sculta Studio Model",
+  elapsedMs = null,
+  parts = {},
+  params = [],
   focusPartRequest,
   cameraPresetRequest,
   onToggleQuadView,
@@ -243,6 +255,28 @@ export function ThreeViewport({
     a.href = url;
     a.download = "sculta-studio-viewport.png";
     a.click();
+  };
+
+  const handlePosterCard = async () => {
+    const rawUrl = controllerRef.current?.captureSnapshotDataUrl();
+    if (!rawUrl) return;
+    try {
+      const posterUrl = await renderStudioPosterPng({
+        snapshotDataUrl: rawUrl,
+        title: modelTitle,
+        theme,
+        unit,
+        elapsedMs,
+        parts,
+        params,
+      });
+      const a = document.createElement("a");
+      a.href = posterUrl;
+      a.download = "sculta-studio-poster.png";
+      a.click();
+    } catch (err) {
+      console.error("[ThreeViewport] Poster export failed:", err);
+    }
   };
 
   const handleRecordClip = async () => {
@@ -891,6 +925,17 @@ export function ThreeViewport({
           style={{ color: "var(--text-secondary)" }}
         >
           <Camera size={12} strokeWidth={1.6} />
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePosterCard}
+          title="Export 1600×1000 Industrial Showcase Poster Card (.png)"
+          aria-label="Export Showcase Poster Card"
+          className="p-1.5 rounded-[3px] transition-colors cursor-pointer hover:bg-[var(--bg-hover)]"
+          style={{ color: "var(--accent-amber)" }}
+        >
+          <ImageDown size={12} strokeWidth={1.6} />
         </button>
 
         <button

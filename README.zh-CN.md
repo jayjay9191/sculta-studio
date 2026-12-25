@@ -36,7 +36,7 @@
 | **1200×900 工程蓝图与剖切诊断** | 一键从 3D 交互视口切到带尺寸标注与图框的 **矢量 SVG 工程三视图**，或纯 Rust 诊断渲染模式（`Shaded / Section / Wire / Scale`）。 |
 | **工程质检、耗材克重估算与 BOM** | 实时检测水密性 (`WT OK`)、非流形边、欧拉示性数、最小壁厚、孔/凸台尺寸与零件装配干涉 (`Intersecting`)；内置 **PLA / PETG-CF / 树脂 / 6061 铝合金 / 黄铜 / 不锈钢 / 钛合金** 真实克重与材料成本估算，支持一键复制 Markdown 或导出 CSV **BOM 物料表**。 |
 | **7 种工业格式直出 + 本地模型挂载** | 纯前端本地导出 `.glb`、解析 B-Rep `.step`（直进 SolidWorks / Fusion 360）、`.3mf`（直进拓竹 Bambu Studio / PrusaSlicer）、`.stl`、`.obj`、`.svg`、`.png`；支持直接把本地 `.stl / .glb / .obj` 拖入画布供 `load("...")` 布尔运算。 |
-| **可视化画廊、双向材质编辑与离线 PWA** | 内置 **20 套缩略图可视化作品画廊弹窗**、**双向同步可视化 PBR 材质编辑器**（调色盘/金属度/粗糙度实时回写 `| mat(...)`）、行级快照 Diff、离线可用 **PWA Service Worker**、URL Hash 免后端分享、以及 `EN / 中文` 一键双语切换。 |
+| **可视化画廊、双向材质编辑与可嵌入 3D 挂件** | 内置 **20 套缩略图可视化作品画廊弹窗**、**双向同步可视化 PBR 材质编辑器**（调色盘/金属度/粗糙度实时回写 `| mat(...)`）、**`?embed=1` 可嵌入博客/文档的交互式 3D `<iframe>` 挂件**（含可折叠参数滑块与 README 徽章一键生成）、**OpenSCAD → Sculta-Pipe 零后端即时转换器**、**1600×1000 瑞士工业风展示海报卡片直出**、行级快照 Diff、离线可用 **PWA Service Worker**、以及 `EN / 中文` 一键双语切换。 |
 | **BYOK AI 建模副驾** | 纯前端直连 DeepSeek / OpenAI / OpenRouter / 本地 Ollama（API Key 仅保存在浏览器 `localStorage`），自动注入实时 `sculta spec` 并在生成后执行最多 2 轮 WASM 严格水密自愈校验。 |
 
 ---
@@ -67,7 +67,7 @@ npm run dev
 ### 测试与静态打包
 
 ```bash
-# 运行单元测试 + 14 套预设零干涉与全滑块极值 WASM 水密压测
+# 运行单元测试 + 20 套预设零干涉、OpenSCAD 转换器与全滑块极值 WASM 水密压测
 npm test
 
 # 使用 Sculta WASM 批量生成 docs/gallery/ 官方级渲染图

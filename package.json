@@ -1,6 +1,6 @@
 {
   "name": "sculta-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "description": "Zero-install browser 3D parametric CAD studio powered by Sculta WASM, crafted with OpenCode-inspired minimalist precision.",
   "homepage": "https://jayjay9191.github.io/sculta-studio/",

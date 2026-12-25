@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowRightLeft,
   Box,
   Camera,
   Clock,
+  ExternalLink,
   FolderOpen,
   Palette,
   Save,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Terminal,
 } from "lucide-react";
@@ -32,7 +35,9 @@ import { CommandPalette, type PaletteCommand } from "./ui/CommandPalette";
 import { ExportModal } from "./ui/ExportModal";
 import { ShortcutsModal } from "./ui/ShortcutsModal";
 import { GalleryModal } from "./ui/GalleryModal";
-import { decodeShareHash, encodeShareHash } from "./utils/share";
+import { ShareModal } from "./ui/ShareModal";
+import { OpenScadModal } from "./ui/OpenScadModal";
+import { decodeShareHash } from "./utils/share";
 import { loadLocale, saveLocale, UI_STRINGS, type Locale } from "./i18n/locale";
 import {
   clearSnapshots,
@@ -130,8 +135,14 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [scadOpen, setScadOpen] = useState(false);
+  const [embedParamsOpen, setEmbedParamsOpen] = useState(false);
   const [quadView, setQuadView] = useState(false);
-  const [copiedShare, setCopiedShare] = useState(false);
+  const isEmbedMode = useMemo(
+    () => new URLSearchParams(window.location.search).get("embed") === "1",
+    []
+  );
   const [queuedAiPrompt, setQueuedAiPrompt] = useState<{ text: string; nonce: number } | null>(
     null
   );
@@ -424,17 +435,8 @@ export default function App() {
     [runEval]
   );
 
-  const handleShareUrl = useCallback(async () => {
-    const hash = encodeShareHash(latestCodeRef.current);
-    const fullUrl = `${window.location.origin}${window.location.pathname}${hash}`;
-    history.replaceState(null, "", hash);
-    try {
-      await navigator.clipboard.writeText(fullUrl);
-    } catch {
-      // Clipboard may be unavailable
-    }
-    setCopiedShare(true);
-    setTimeout(() => setCopiedShare(false), 1800);
+  const handleShareUrl = useCallback(() => {
+    setShareOpen(true);
   }, []);
 
   const handleToggleHide = useCallback((name: string) => {
@@ -555,6 +557,12 @@ export default function App() {
         run: () => handleCreateSnapshot(),
       },
       {
+        id: "open-scad-converter",
+        group: "Import",
+        label: "Convert OpenSCAD Snippet -> Sculta-Pipe",
+        run: () => setScadOpen(true),
+      },
+      {
         id: "open-gallery",
         group: "Gallery",
         label: `Browse Visual Preset Gallery (${MODEL_PRESETS.length} Models)`,
@@ -669,6 +677,113 @@ export default function App() {
     handleSelectPreset,
   ]);
 
+  const currentPreset = useMemo(
+    () => MODEL_PRESETS.find((p) => p.id === presetId) ?? null,
+    [presetId]
+  );
+  const isUnmodifiedPreset = Boolean(currentPreset && currentPreset.code === code && !activeProject);
+  const activeModelTitle = activeProject
+    ? activeProject.name
+    : currentPreset
+      ? locale === "zh"
+        ? currentPreset.nameZh
+        : currentPreset.name
+      : "Custom Sculta Model";
+
+  if (isEmbedMode) {
+    const fullStudioUrl = (() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("embed");
+      return url.toString();
+    })();
+
+    return (
+      <div className="w-screen h-screen relative overflow-hidden">
+        <ThreeViewport
+          glbBuffer={glbBuffer}
+          resetCameraNonce={resetCameraNonce}
+          theme={theme}
+          unit={unit}
+          quadView={quadView}
+          isEvaluating={isEvaluating}
+          isStale={evalError !== null}
+          partState={partState}
+          modelTitle={activeModelTitle}
+          elapsedMs={elapsedMs}
+          parts={parts}
+          params={params}
+          focusPartRequest={focusPartRequest}
+          cameraPresetRequest={cameraPresetRequest}
+          onToggleQuadView={() => setQuadView((q) => !q)}
+          onSelectPart={handleSelectPart}
+          onPartsDiscovered={handlePartsDiscovered}
+          onUploadAsset={handleUploadAsset}
+          onTelemetry={setTelemetry}
+        />
+
+        {/* Collapsible floating sliders inside ?embed=1 widget */}
+        {params.length > 0 && (
+          <div className="absolute bottom-14 left-3 z-20 flex flex-col items-start gap-1.5">
+            {embedParamsOpen && (
+              <div
+                className="w-72 rounded border overflow-hidden"
+                style={{
+                  background: "var(--bg-surface)",
+                  borderColor: "var(--border-strong)",
+                  boxShadow: "var(--shadow-float)",
+                }}
+              >
+                <ParametricBar
+                  params={params}
+                  animatingParam={animatingParam}
+                  onToggleAnimateParam={(name) => {
+                    animDirRef.current = 1;
+                    setAnimatingParam((prev) => (prev === name ? null : name));
+                  }}
+                  onChangeParam={handleChangeParam}
+                  onCommitParam={handleCommitParam}
+                  onResetPreset={handleResetPreset}
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setEmbedParamsOpen((v) => !v)}
+              className="px-2.5 py-1 rounded border text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              style={{
+                background: "var(--bg-surface)",
+                borderColor: embedParamsOpen ? "var(--accent-amber)" : "var(--border-strong)",
+                color: embedParamsOpen ? "var(--accent-amber)" : "var(--text-primary)",
+                boxShadow: "var(--shadow-float)",
+              }}
+            >
+              <Sliders size={11} />
+              Parameters ({params.length})
+            </button>
+          </div>
+        )}
+
+        {/* Viral attribution badge back to full Sculta Studio */}
+        <a
+          href={fullStudioUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute bottom-3 right-3 z-20 px-2.5 py-1 rounded border text-[10.5px] font-medium flex items-center gap-1.5 hover:border-[var(--accent-amber)] transition-colors"
+          style={{
+            background: "var(--bg-surface)",
+            borderColor: "var(--border-strong)",
+            color: "var(--text-primary)",
+            boxShadow: "var(--shadow-float)",
+          }}
+        >
+          <span className="w-1.5 h-1.5 rounded-[1px]" style={{ background: "var(--accent-amber)" }} />
+          <span>Edit in sculta/studio</span>
+          <ExternalLink size={10} style={{ color: "var(--accent-amber)" }} />
+        </a>
+      </div>
+    );
+  }
+
   return (
     <div className="w-screen h-screen flex flex-col overflow-hidden">
       <TopBar
@@ -680,7 +795,7 @@ export default function App() {
         theme={theme}
         locale={locale}
         rightOpen={rightOpen}
-        copiedShare={copiedShare}
+        copiedShare={false}
         onSelectPreset={handleSelectPreset}
         onLoadProject={handleLoadProject}
         onSaveProject={handleSaveProject}
@@ -755,6 +870,20 @@ export default function App() {
                 }}
               >
                 <Save size={10} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScadOpen(true)}
+                title="Convert OpenSCAD snippet to Sculta-Pipe"
+                className="text-[10px] px-1.5 py-0.5 rounded border flex items-center gap-1 hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                style={{
+                  borderColor: "var(--border-hairline)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <ArrowRightLeft size={10} />
+                <span className="hidden 2xl:inline">SCAD</span>
               </button>
 
               <button
@@ -888,6 +1017,10 @@ export default function App() {
               isEvaluating={isEvaluating}
               isStale={evalError !== null}
               partState={partState}
+              modelTitle={activeModelTitle}
+              elapsedMs={elapsedMs}
+              parts={parts}
+              params={params}
               focusPartRequest={focusPartRequest}
               cameraPresetRequest={cameraPresetRequest}
               onToggleQuadView={() => setQuadView((q) => !q)}
@@ -1032,6 +1165,29 @@ export default function App() {
         locale={locale}
         onSelectPreset={handleSelectPreset}
         onClose={() => setGalleryOpen(false)}
+      />
+
+      <ShareModal
+        open={shareOpen}
+        code={code}
+        presetId={presetId}
+        isUnmodifiedPreset={isUnmodifiedPreset}
+        theme={theme}
+        onClose={() => setShareOpen(false)}
+      />
+
+      <OpenScadModal
+        open={scadOpen}
+        onImportCode={(nextCode) => {
+          setAnimatingParam(null);
+          setActiveProject(null);
+          setPresetId("custom");
+          setCode(nextCode);
+          latestCodeRef.current = nextCode;
+          setResetCameraNonce((n) => n + 1);
+          runEval(nextCode, true);
+        }}
+        onClose={() => setScadOpen(false)}
       />
 
       <ExportModal
