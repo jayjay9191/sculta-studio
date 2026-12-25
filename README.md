@@ -25,7 +25,7 @@
 
 ## Did the mounting holes move?
 
-A plate grows from 60 to 80 mm. Both exported files open. Only one keeps the holes 8 mm from each end. **[Download Fit Check](public/fit.html)** and open the HTML locally to compare three real STL exports, inspect the hole centers and save a JSON report. For automated checks, see the [CLI and supported geometry](fit/README.md).
+A plate grows from 60 to 80 mm. Both exported files open. Only one keeps the holes 8 mm from each end. **[Try Fit Check in your browser](https://jayjay9191.github.io/sculta-studio/fit.html)** or [download the offline HTML](https://github.com/jayjay9191/sculta-studio/raw/refs/heads/main/public/fit.html) to compare three real STL exports, inspect the hole centers and save a JSON report. For automated checks, see the [CLI and supported geometry](fit/README.md).
 
 ![Two-hole STL check](docs/assets/fit-en.png)
 
