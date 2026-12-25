@@ -6,3 +6,5 @@ public/gallery
 *.log
 .vite
 *.tsbuildinfo
+
+/output/playwright/

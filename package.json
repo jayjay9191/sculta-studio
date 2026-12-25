@@ -24,10 +24,12 @@
   "type": "module",
   "license": "GPL-3.0-or-later",
   "scripts": {
+    "fit": "node fit/build.mjs",
+    "test:fit": "node --test fit/check.mjs",
     "sync:wasm": "node scripts/sync-wasm.mjs",
     "gallery": "node scripts/render-gallery.mjs",
     "dev": "npm run sync:wasm && vite",
-    "build": "npm run sync:wasm && tsc -b && vite build",
+    "build": "npm run fit && npm run sync:wasm && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"

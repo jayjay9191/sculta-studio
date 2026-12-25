@@ -227,6 +227,9 @@ export function ExportModal({
           })}
         </div>
 
+        <a href="./fit.html" target="_blank" rel="noopener" className="px-4 py-2 border-t text-xs" style={{color: "var(--accent-amber)",borderColor:"var(--border-hairline)"}}>
+          Fit Check · Verify a two-hole plate STL ↗
+        </a>
         {error && (
           <div
             className="px-4 py-2.5 border-t text-[11px]"

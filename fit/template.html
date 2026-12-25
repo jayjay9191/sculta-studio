@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Fit Check / Sculta Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101214;
+      color: #f1f2ef;
+      font:
+        15px/1.55 system-ui,
+        "Microsoft YaHei",
+        sans-serif;
+    }
+    main {
+      width: min(1140px, 94%);
+      margin: auto;
+      padding-bottom: 32px;
+    }
+    header,
+    nav,
+    .line,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 18px 0;
+      border-bottom: 1px solid #34373c;
+    }
+    b {
+      font-size: 18px;
+      letter-spacing: -0.6px;
+    }
+    a {
+      color: #ffc063;
+      text-decoration: none;
+    }
+    header b {
+      margin-right: auto;
+    }
+    small,
+    p,
+    footer,
+    label {
+      color: #acb1b7;
+    }
+    small,
+    footer {
+      font:
+        12px/1.6 Consolas,
+        monospace;
+      letter-spacing: 0.7px;
+    }
+    h1 {
+      font-size: clamp(25px, 4vw, 42px);
+      letter-spacing: -1px;
+      margin: 24px 0 0;
+    }
+    p {
+      margin: 5px 0 18px;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #42474d;
+      border-radius: 6px;
+      background: #202327;
+      padding: 9px 14px;
+    }
+    button {
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #303439;
+    }
+    button[aria-pressed="true"] {
+      border-color: #ffc063;
+      color: #ffc063;
+      background: #33291d;
+    }
+    .primary {
+      background: #ffc063;
+      color: #161616;
+      font-weight: 650;
+      border-color: #ffc063;
+      margin-left: auto;
+    }
+    .primary:hover {
+      background: #ffce82;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      margin: 16px 0;
+    }
+    article,
+    aside {
+      background: #191c20;
+      border: 1px solid #343940;
+      border-radius: 12px;
+      overflow: hidden;
+      min-width: 0;
+    }
+    aside,
+    .pad {
+      padding: 20px;
+    }
+    .line {
+      justify-content: space-between;
+    }
+    .graph {
+      background-color: #12181e;
+      background-image: radial-gradient(#303943 1px, transparent 1px);
+      background-size: 17px 17px;
+      border-block: 1px solid #30363c;
+    }
+    svg {
+      display: block;
+      width: 100%;
+    }
+    #status {
+      font-size: 19px;
+      font-weight: 700;
+    }
+    #fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 18px 0;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      font:
+        16px Consolas,
+        monospace;
+      background: #101214;
+    }
+    label {
+      font-size: 13px;
+    }
+    aside p {
+      font-size: 13px;
+    }
+    footer {
+      justify-content: space-between;
+    }
+    #legend {
+      padding: 9px 16px;
+      color: #adb9c5;
+      font-size: 13px;
+    }
+    .metrics {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .metrics span {
+      display: block;
+      color: #aab1ba;
+      font-size: 13px;
+    }
+    .metrics strong {
+      font:
+        21px/1.6 Consolas,
+        monospace;
+    }
+    #note {
+      margin-bottom: 0;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    #file {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 850px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+      .primary {
+        margin-left: 0;
+      }
+      nav {
+        gap: 6px;
+      }
+      button {
+        padding: 8px 10px;
+      }
+      .pad,
+      aside {
+        padding: 14px;
+      }
+      .metrics {
+        gap: 12px;
+      }
+      .metrics strong {
+        font-size: 17px;
+      }
+      header small {
+        display: none;
+      }
+    }
+    @media (max-width: 600px) {
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      nav button {
+        min-height: 44px;
+      }
+      #drawing text {
+        font-size: 26px;
+      }
+      #fields input {
+        min-height: 44px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <b><span style="color: #ffc063">◩</span> sculta / studio</b
+      ><small>FIT CHECK &nbsp; / &nbsp; 01</small><button id="lang"></button>
+    </header>
+    <h1 id="title"></h1>
+    <p id="sub"></p>
+    <nav>
+      <button id="a"></button><button id="bad"></button
+      ><button id="good"></button><button class="primary" id="open"></button
+      ><input hidden type="file" accept=".stl" id="upload" />
+    </nav>
+    <section>
+      <article>
+        <div class="line pad">
+          <div id="status" role="status"></div>
+          <small id="file"></small>
+        </div>
+        <div class="graph">
+          <svg id="drawing" viewBox="0 0 760 342" role="img"></svg>
+          <div id="legend"></div>
+        </div>
+        <div class="pad">
+          <div class="metrics" id="metrics"></div>
+          <p id="note"></p>
+        </div>
+      </article>
+      <aside>
+        <div class="line"><b id="spec"></b><small>MM</small></div>
+        <div id="fields"></div>
+        <button id="json"></button> <button id="stl"></button>
+        <p id="limits"></p>
+      </aside>
+    </section>
+    <footer>
+      <span id="local"></span
+      ><a
+        href="https://github.com/jayjay9191/sculta-studio"
+        target="_blank"
+        rel="noopener"
+        >Sculta Studio · GitHub ↗</a
+      >
+    </footer>
+  </main>
+  <script type="module">
+    /*ENGINE*/
+    /*INTERFACE*/
+  </script>
+</html>

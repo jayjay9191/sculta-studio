@@ -23,6 +23,12 @@
 
 </div>
 
+## 板宽改了，孔位跟着变了吗？
+
+安装板从 60 mm 加宽到 80 mm，两个文件都能打开，但只有一个保持了 8 mm 的孔心边距。[下载 Fit Check](public/fit.html) 后在浏览器中打开，切换三份 STL，查看孔心偏差并保存 JSON 报告。也可以[从命令行核对几何尺寸](fit/README.md)。
+
+![孔位复核](docs/assets/fit-zh.png)
+
 ---
 
 ## 项目亮点
